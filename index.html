@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marcação de Compasso – Hinos</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #1f2430; --muted: #6b7180;
+    --line: #e3dfd6; --accent: #2f5d8a; --accent-soft: #dbe6f1; --hot: #c0392b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 18px 24px; border-bottom: 1px solid var(--line); background: var(--card); }
+  header h1 { margin: 0; font-size: 1.3rem; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 20px; padding: 20px 24px; max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding: 12px; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  h2 { font-size: 1rem; margin: 0 0 12px; }
+  label { display: block; font-size: .8rem; color: var(--muted); margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; color: var(--ink); }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: var(--accent); }
+  button.danger { border-color: var(--hot); background: #fff; color: var(--hot); }
+  .list { margin-top: 12px; max-height: 440px; overflow-y: auto; border-top: 1px solid var(--line); }
+  .item { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .item:hover, .item.sel { background: var(--accent-soft); }
+  .item.sel { font-weight: 600; }
+  .num { min-width: 38px; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
+  .tag { margin-left: auto; font-size: .78rem; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+  .empty { color: var(--muted); font-size: .9rem; padding: 14px 4px; }
+  details { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+  summary { cursor: pointer; font-weight: 600; font-size: .95rem; }
+  .stage { display: grid; grid-template-columns: 1fr 270px; gap: 20px; align-items: start; }
+  @media (max-width: 1050px) { .stage { grid-template-columns: 1fr; } }
+  canvas { width: 100%; max-width: 520px; aspect-ratio: 1; display: block; margin: 0 auto; background: #fbfaf7; border-radius: 12px; border: 1px solid var(--line); }
+  .bigbeat { font-size: 3.4rem; font-weight: 800; text-align: center; color: var(--accent); line-height: 1; font-variant-numeric: tabular-nums; }
+  .title { font-size: 1.15rem; font-weight: 700; margin-bottom: 2px; }
+  .sub { color: var(--muted); font-size: .9rem; margin-bottom: 8px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .chips button { padding: 4px 12px; font-size: .9rem; background: #fff; color: var(--accent); }
+  .chips button.on { background: var(--accent); color: #fff; }
+  .steps { list-style: none; padding: 0; margin: 12px 0; }
+  .steps li { padding: 5px 8px; border-radius: 8px; display: flex; gap: 8px; }
+  .steps li.on { background: var(--accent-soft); font-weight: 700; }
+  .steps b { min-width: 22px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; justify-content: center; }
+  .controls input[type=range] { width: 170px; }
+  .hint { font-size: .82rem; color: var(--muted); margin-top: 10px; line-height: 1.45; }
+  .tools { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .tools button { padding: 6px 10px; font-size: .85rem; }
+  footer { text-align: center; color: var(--muted); font-size: .78rem; padding: 10px 24px 24px; }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Marcação de Compasso dos Hinos</h1>
+  <p>Escolha o hino e veja como marcar o tempo com a mão, no compasso e no andamento da partitura.</p>
+</header>
+
+<main>
+  <section class="card">
+    <div class="row">
+      <div>
+        <label for="fGrupo">Hinário</label>
+        <select id="fGrupo"></select>
+      </div>
+      <div style="flex:.8">
+        <label for="busca">Buscar</label>
+        <input id="busca" placeholder="Nº ou nome" inputmode="search">
+      </div>
+    </div>
+    <label for="fCompasso">Compasso</label>
+    <select id="fCompasso"></select>
+    <div class="list" id="lista"></div>
+
+    <details id="cadastro">
+      <summary id="formTitulo">Cadastrar hino de outro hinário</summary>
+      <form id="form">
+        <div class="row">
+          <div>
+            <label for="hinario">Hinário</label>
+            <input id="hinario" list="hinarios" required placeholder="Ex.: Hinário 4">
+            <datalist id="hinarios"></datalist>
+          </div>
+          <div style="flex:.6">
+            <label for="numero">Número</label>
+            <input id="numero" type="number" min="1" required>
+          </div>
+        </div>
+        <label for="nome">Nome (opcional)</label>
+        <input id="nome">
+        <div class="row">
+          <div>
+            <label for="compasso">Compasso</label>
+            <select id="compasso"></select>
+          </div>
+          <div>
+            <label for="bpm">Andamento (bpm)</label>
+            <input id="bpm" type="number" min="20" max="220" value="70">
+          </div>
+        </div>
+        <div class="tools">
+          <button type="submit">Salvar</button>
+          <button type="button" class="ghost" id="cancelar" hidden>Cancelar</button>
+          <button type="button" class="danger" id="excluir" hidden>Excluir</button>
+        </div>
+      </form>
+      <div class="tools">
+        <button class="ghost" id="exportar">Exportar meus hinos</button>
+        <button class="ghost" id="importar">Importar</button>
+        <input type="file" id="arquivo" accept="application/json" hidden>
+      </div>
+      <p class="hint">Os hinos cadastrados aqui ficam salvos neste navegador. O andamento é em batidas da mão por minuto.</p>
+    </details>
+  </section>
+
+  <section class="card">
+    <div class="stage">
+      <div>
+        <canvas id="tela" width="520" height="520"></canvas>
+        <div class="controls">
+          <button id="play">▶ Iniciar</button>
+          <span>Andamento <b id="bpmTxt">70</b></span>
+          <input type="range" id="bpmRange" min="20" max="200" value="70" aria-label="Andamento">
+          <label style="margin:0;display:flex;gap:6px;align-items:center">
+            <input type="checkbox" id="som" checked style="width:auto"> Metrônomo
+          </label>
+        </div>
+      </div>
+      <div>
+        <div class="title" id="hinoTitulo">Treino livre</div>
+        <div class="sub" id="hinoSub">Escolha um hino da lista ou um compasso abaixo.</div>
+        <div>
+          <label for="compassoTreino">Treinar um compasso</label>
+          <select id="compassoTreino"></select>
+        </div>
+        <div class="chips" id="chipsCompasso"></div>
+        <div class="chips" id="chipsMarcacao"></div>
+        <div class="bigbeat" id="bigbeat" style="margin-top:12px">–</div>
+        <ul class="steps" id="passos"></ul>
+        <p class="hint" id="explica"></p>
+        <p class="hint">O desenho mostra a mão direita vista por quem está marcando. O <b>tempo 1</b> é sempre para baixo, e o <b>último tempo</b> é sempre para cima.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Compassos e andamentos do Hinário 5 extraídos do projeto
+  <a href="https://github.com/eneiasramos/ccb-hinario-5-do" target="_blank" rel="noopener">ccb-hinario-5-do</a>, de Enéias Ramos de Melo.
+  Projeto sem vínculo com a CCB. Em caso de dúvida, siga a orientação do seu instrutor.
+</footer>
+
+<script src="hinario5.js"></script>
+<script>
+// ---------- Padrões de marcação (coordenadas num quadro 300x300) ----------
+// beats: onde cada tempo "cai"; ctrl: ponto de curva do trajeto do tempo i até o i+1
+const PADROES = {
+  2: { beats: [[150, 250], [185, 165]], ctrl: [[215, 225], [120, 40]], dir: ['↓ baixo', '↑ cima'] },
+  3: { beats: [[150, 250], [235, 205], [165, 85]],
+       ctrl: [[195, 175], [265, 105], [140, 120]], dir: ['↓ baixo', '→ fora', '↑ cima'] },
+  4: { beats: [[150, 250], [75, 200], [230, 200], [170, 85]],
+       ctrl: [[110, 160], [150, 250], [255, 105], [140, 120]], dir: ['↓ baixo', '← dentro', '→ fora', '↑ cima'] },
+  6: { beats: [[150, 250], [125, 230], [65, 200], [225, 200], [250, 180], [170, 85]],
+       ctrl: [[125, 195], [90, 195], [145, 245], [230, 165], [255, 105], [140, 120]],
+       dir: ['↓ baixo', '↓ baixo (menor)', '← dentro', '→ fora', '→ fora (menor)', '↑ cima'] },
+};
+
+// Valor de cada figura, em colcheias
+const VALOR = { 'colcheia': 1, 'semínima': 2, 'semínima pontuada': 3, 'mínima': 4, 'mínima pontuada': 6, 'semibreve': 8 };
+
+// Compassos: padrão da mão, subdivisões por movimento, figura que vale cada movimento.
+// "detalhada" = marcar cada figura (usado em andamento lento).
+const COMPASSOS = {
+  '2/4':  { pad: 2, sub: 1, unidade: 'semínima' },
+  '3/4':  { pad: 3, sub: 1, unidade: 'semínima' },
+  '4/4':  { pad: 4, sub: 1, unidade: 'semínima' },
+  '2/2':  { pad: 2, sub: 1, unidade: 'mínima' },
+  '3/2':  { pad: 3, sub: 1, unidade: 'mínima' },
+  '3/8':  { pad: 3, sub: 1, unidade: 'colcheia' },
+  '6/8':  { pad: 2, sub: 3, unidade: 'semínima pontuada', detalhada: { pad: 6, sub: 1, unidade: 'colcheia' } },
+  '9/8':  { pad: 3, sub: 3, unidade: 'semínima pontuada' },
+  '12/8': { pad: 4, sub: 3, unidade: 'semínima pontuada' },
+  '6/4':  { pad: 2, sub: 3, unidade: 'mínima pontuada', detalhada: { pad: 6, sub: 1, unidade: 'semínima' } },
+  '9/4':  { pad: 3, sub: 3, unidade: 'mínima pontuada' },
+};
+const LIMITE_DETALHADA = 132; // até esse andamento (na figura menor), marca-se cada figura
+
+const composto = c => COMPASSOS[c].sub > 1;
+function config(compasso, marcacao) {
+  const c = COMPASSOS[compasso];
+  return (marcacao === 'detalhada' && c.detalhada) ? c.detalhada : c;
+}
+
+// Normaliza a figura do andamento: em compasso composto, "semínima" num 6/8 significa semínima pontuada
+function figuraReal(compasso, figura) {
+  if (!composto(compasso)) return figura;
+  const base = COMPASSOS[compasso].detalhada?.unidade || (compasso.endsWith('/8') ? 'colcheia' : 'semínima');
+  if (figura === base) return figura;
+  if (compasso.endsWith('/8') && figura === 'semínima') return 'semínima pontuada';
+  return figura;
+}
+
+// Converte o andamento da partitura para batidas da mão por minuto
+function bpmMao(compasso, marcacao, figura, bpm) {
+  const f = figuraReal(compasso, figura);
+  return Math.round(bpm * VALOR[f] / VALOR[config(compasso, marcacao).unidade]);
+}
+
+function marcacaoPadrao(compasso, figura, bpm) {
+  const c = COMPASSOS[compasso];
+  if (!c.detalhada) return 'agrupada';
+  const rapidez = bpm * VALOR[figuraReal(compasso, figura)] / VALOR[c.detalhada.unidade];
+  return rapidez <= LIMITE_DETALHADA ? 'detalhada' : 'agrupada';
+}
+
+// ---------- Dados ----------
+const GRUPOS = {
+  oficiais: 'Hinário 5 · Oficiais (1–430)',
+  jovens: 'Hinário 5 · Jovens e menores (431–480)',
+  coros: 'Hinário 5 · Coros',
+};
+const hinario5 = HINARIO5.map(([t, numero, titulo, compassos, figura, min, max]) => ({
+  key: `${t}${numero}`, numero, titulo, compassos, figura, min, max,
+  grupo: t === 'c' ? 'coros' : numero > 430 ? 'jovens' : 'oficiais',
+  rotulo: t === 'c' ? `Coro ${numero}` : `Hino ${numero}`,
+}));
+
+const KEY = 'solfejo-hinos-v1';
+let meus = JSON.parse(localStorage.getItem(KEY) || '[]'); // {id, hinario, numero, nome, compasso, bpm}
+const salvarMeus = () => localStorage.setItem(KEY, JSON.stringify(meus));
+const deMeu = h => ({
+  key: h.id, numero: h.numero, titulo: h.nome || '', compassos: [h.compasso],
+  figura: config(h.compasso, h.marcacao).unidade, min: h.bpm, max: h.bpm,
+  grupo: 'meu:' + h.hinario, rotulo: `${h.hinario} · ${h.numero}`, meu: h,
+});
+
+let selecionado = null, editando = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function todos() { return [...hinario5, ...meus.map(deMeu)]; }
+
+function renderFiltros() {
+  const atual = $('fGrupo').value || 'oficiais';
+  const outros = [...new Set(meus.map(h => h.hinario))].sort();
+  $('fGrupo').innerHTML =
+    Object.entries(GRUPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('') +
+    outros.map(h => `<option value="meu:${esc(h)}">${esc(h)}</option>`).join('');
+  $('fGrupo').value = [...$('fGrupo').options].some(o => o.value === atual) ? atual : 'oficiais';
+  $('hinarios').innerHTML = outros.map(h => `<option value="${esc(h)}">`).join('');
+
+  const usados = [...new Set(todos().flatMap(h => h.compassos))]
+    .sort((a, b) => Object.keys(COMPASSOS).indexOf(a) - Object.keys(COMPASSOS).indexOf(b));
+  const fc = $('fCompasso').value;
+  $('fCompasso').innerHTML = '<option value="">Todos</option>' + usados.map(c => `<option>${c}</option>`).join('');
+  $('fCompasso').value = usados.includes(fc) ? fc : '';
+}
+
+function renderLista() {
+  const g = $('fGrupo').value, fc = $('fCompasso').value;
+  const q = $('busca').value.trim().toLowerCase();
+  const sem = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const itens = todos()
+    .filter(h => h.grupo === g)
+    .filter(h => !fc || h.compassos.includes(fc))
+    .filter(h => !q || String(h.numero).startsWith(q) || sem(h.titulo).includes(sem(q)))
+    .sort((a, b) => a.numero - b.numero);
+  $('lista').innerHTML = itens.length ? itens.map(h => `
+    <div class="item ${h.key === selecionado ? 'sel' : ''}" data-key="${esc(h.key)}">
+      <span class="num">${h.numero}</span>
+      <span>${esc(h.titulo)}</span>
+      <span class="tag">${h.compassos.join(' · ')}</span>
+    </div>`).join('')
+    : `<div class="empty">Nenhum hino encontrado.</div>`;
+}
+
+$('lista').addEventListener('click', e => {
+  const el = e.target.closest('.item');
+  if (!el) return;
+  const h = todos().find(x => x.key === el.dataset.key);
+  selecionarHino(h);
+  if (h.meu) abrirEdicao(h.meu); else limparForm();
+  if (matchMedia('(max-width: 860px)').matches) $('tela').scrollIntoView({ behavior: 'smooth' });
+});
+$('fGrupo').addEventListener('change', renderLista);
+$('fCompasso').addEventListener('change', renderLista);
+$('busca').addEventListener('input', renderLista);
+
+// ---------- Hino selecionado ----------
+const estado = { hino: null, compasso: '4/4', marcacao: 'agrupada', bpm: 70, tocando: false, inicio: 0, ultimoPulso: -1 };
+
+function selecionarHino(h) {
+  selecionado = h.key;
+  estado.hino = h;
+  $('hinoTitulo').textContent = h.titulo || h.rotulo;
+  const and = h.meu ? `${h.min} bpm` : `${figuraReal(h.compassos[0], h.figura)} = ${h.min}${h.max !== h.min ? '–' + h.max : ''}`;
+  $('hinoSub').textContent = `${h.rotulo} · Andamento: ${and}`;
+ 
+  escolherCompasso(h.compassos[0], h.meu?.marcacao);
+  renderLista();
+}
+
+function escolherCompasso(compasso, marcacao) {
+  const h = estado.hino;
+  estado.compasso = compasso;
+  $('compassoTreino').value = compasso;
+  if (h) {
+    const medio = Math.round((h.min + h.max) / 2);
+    estado.marcacao = marcacao || marcacaoPadrao(compasso, h.figura, medio);
+    setBpm(bpmMao(compasso, estado.marcacao, h.figura, medio));
+  } else {
+    estado.marcacao = marcacao || 'agrupada';
+  }
+  renderChips();
+  atualizarPainel();
+  if (estado.tocando) reiniciar();
+}
+
+function renderChips() {
+  const h = estado.hino;
+  $('chipsCompasso').innerHTML = h && h.compassos.length > 1
+    ? '<span class="sub" style="margin:4px 0">Muda de compasso:</span>' +
+      h.compassos.map(c => `<button data-c="${c}" class="${c === estado.compasso ? 'on' : ''}">${c}</button>`).join('')
+    : '';
+  const c = COMPASSOS[estado.compasso];
+  $('chipsMarcacao').innerHTML = c.detalhada
+    ? ['agrupada', 'detalhada'].map(m => `<button data-m="${m}" class="${m === estado.marcacao ? 'on' : ''}">
+        Em ${config(estado.compasso, m).pad} tempos</button>`).join('')
+    : '';
+}
+$('chipsCompasso').addEventListener('click', e => { const c = e.target.dataset.c; if (c) escolherCompasso(c); });
+$('chipsMarcacao').addEventListener('click', e => {
+  const m = e.target.dataset.m; if (!m) return;
+  const h = estado.hino;
+  if (h) escolherCompasso(estado.compasso, m);
+  else { // treino livre: converte o andamento mantendo a velocidade da música
+    const antes = config(estado.compasso, estado.marcacao), depois = config(estado.compasso, m);
+    estado.marcacao = m;
+    setBpm(Math.round(estado.bpm * VALOR[antes.unidade] / VALOR[depois.unidade]));
+    renderChips(); atualizarPainel(); if (estado.tocando) reiniciar();
+  }
+});
+
+$('compassoTreino').addEventListener('change', e => {
+  estado.hino = null; selecionado = null;
+  escolherCompasso(e.target.value);
+  renderLista();
+});
+
+function atualizarPainel() {
+  const c = config(estado.compasso, estado.marcacao);
+  const p = PADROES[c.pad];
+  $('passos').innerHTML = p.dir.map((d, i) => `<li data-i="${i}"><b>${i + 1}</b>${d}</li>`).join('');
+  let txt;
+  if (c.sub > 1) {
+    txt = `${estado.compasso} é composto: cada movimento da mão vale uma ${c.unidade} (3 subdivisões), por isso a marcação fica em ${c.pad} tempos. O metrônomo toca as subdivisões mais baixo.`;
+  } else if (COMPASSOS[estado.compasso].detalhada) {
+    txt = `${estado.compasso} em ${c.pad}: cada movimento vale uma ${c.unidade}. É o desenho do compasso de 2 com cada tempo dividido em três; usado quando o andamento é lento.`;
+  } else {
+    txt = `${estado.compasso}: cada movimento da mão vale uma ${c.unidade}.`;
+  }
+  $('explica').textContent = txt + ` O andamento acima está em movimentos da mão por minuto.`;
+  $('bigbeat').textContent = '–';
+}
+
+// ---------- Cadastro de outros hinos ----------
+function abrirEdicao(h) {
+  editando = h.id;
+  $('cadastro').open = true;
+  $('formTitulo').textContent = 'Editar hino';
+  $('hinario').value = h.hinario; $('numero').value = h.numero; $('nome').value = h.nome || '';
+  $('compasso').value = h.compasso; $('bpm').value = h.bpm;
+  $('cancelar').hidden = $('excluir').hidden = false;
+}
+function limparForm() {
+  editando = null;
+  $('formTitulo').textContent = 'Cadastrar hino de outro hinário';
+  $('numero').value = ''; $('nome').value = '';
+  $('cancelar').hidden = $('excluir').hidden = true;
+}
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const dados = {
+    hinario: $('hinario').value.trim(), numero: Number($('numero').value), nome: $('nome').value.trim(),
+    compasso: $('compasso').value, bpm: Number($('bpm').value) || 70,
+  };
+  if (/^hin[aá]rio\s*(n[ºo°.]*\s*)?5$/i.test(dados.hinario)) {
+    $('hinario').setCustomValidity('O Hinário 5 já está todo no app'); $('hinario').reportValidity(); return;
+  }
+  if (meus.some(h => h.hinario === dados.hinario && h.numero === dados.numero && h.id !== editando)) {
+    $('numero').setCustomValidity('Esse hino já está cadastrado'); $('numero').reportValidity(); return;
+  }
+  let h;
+  if (editando) { h = meus.find(x => x.id === editando); Object.assign(h, dados); }
+  else { h = { id: crypto.randomUUID(), ...dados }; meus.push(h); }
+  salvarMeus(); renderFiltros();
+  $('fGrupo').value = 'meu:' + h.hinario;
+  selecionarHino(deMeu(h)); limparForm();
+});
+$('hinario').addEventListener('input', () => $('hinario').setCustomValidity(''));
+$('numero').addEventListener('input', () => $('numero').setCustomValidity(''));
+$('cancelar').addEventListener('click', limparForm);
+$('excluir').addEventListener('click', () => {
+  meus = meus.filter(h => h.id !== editando);
+  salvarMeus(); limparForm(); renderFiltros(); renderLista();
+});
+$('exportar').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(meus.map(({ id, ...h }) => h), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'meus-hinos.json'; a.click();
+  URL.revokeObjectURL(a.href);
+});
+$('importar').addEventListener('click', () => $('arquivo').click());
+$('arquivo').addEventListener('change', async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    let n = 0;
+    for (const x of JSON.parse(await file.text())) {
+      if (!x.hinario || !x.numero || !COMPASSOS[x.compasso]) continue;
+      const dados = { hinario: x.hinario, numero: Number(x.numero), nome: x.nome || '', compasso: x.compasso, bpm: Number(x.bpm) || 70 };
+      const ex = meus.find(h => h.hinario === dados.hinario && h.numero === dados.numero);
+      if (ex) Object.assign(ex, dados); else meus.push({ id: crypto.randomUUID(), ...dados });
+      n++;
+    }
+    salvarMeus(); renderFiltros(); renderLista();
+    $('hinoSub').textContent = `${n} hino(s) importado(s).`;
+  } catch { $('hinoSub').textContent = 'Arquivo inválido.'; }
+  e.target.value = '';
+});
+
+// ---------- Animação + metrônomo ----------
+const tela = $('tela'), ctx = tela.getContext('2d');
+let audio = null;
+
+function setBpm(v) {
+  estado.bpm = Math.max(20, Math.min(200, v));
+  $('bpmRange').value = estado.bpm; $('bpmTxt').textContent = estado.bpm;
+  if (estado.tocando) reiniciar();
+}
+$('bpmRange').addEventListener('input', e => setBpm(Number(e.target.value)));
+
+function reiniciar() { estado.inicio = performance.now(); estado.ultimoPulso = -1; }
+
+$('play').addEventListener('click', () => {
+  estado.tocando = !estado.tocando;
+  $('play').textContent = estado.tocando ? '■ Parar' : '▶ Iniciar';
+  if (estado.tocando) {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    audio.resume();
+    reiniciar();
+  } else {
+    $('bigbeat').textContent = '–';
+    document.querySelectorAll('#passos li').forEach(li => li.classList.remove('on'));
+  }
+});
+
+function clique(tipo) {
+  if (!$('som').checked || !audio) return;
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.frequency.value = tipo === 'forte' ? 1500 : tipo === 'tempo' ? 1000 : 700;
+  g.gain.setValueAtTime(tipo === 'sub' ? 0.12 : 0.35, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+  o.connect(g).connect(audio.destination);
+  o.start(t); o.stop(t + 0.07);
+}
+
+function ponto(p0, c, p1, t) {
+  const u = 1 - t;
+  return [u * u * p0[0] + 2 * u * t * c[0] + t * t * p1[0], u * u * p0[1] + 2 * u * t * c[1] + t * t * p1[1]];
+}
+
+function desenhar(agora) {
+  const c = config(estado.compasso, estado.marcacao);
+  const p = PADROES[c.pad];
+  const n = p.beats.length;
+  const s = tela.width / 300;
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.clearRect(0, 0, 300, 300);
+
+  ctx.lineWidth = 3; ctx.strokeStyle = '#d5dce6'; ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const a = p.beats[i], b = p.beats[(i + 1) % n], k = p.ctrl[i];
+    ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(k[0], k[1], b[0], b[1]);
+  }
+  ctx.stroke();
+
+  let tempo = -1, frac = 0;
+  if (estado.tocando) {
+    const dur = 60000 / estado.bpm;
+    const pulsos = (agora - estado.inicio) / (dur / c.sub);
+    const pulso = Math.floor(pulsos);
+    if (pulso !== estado.ultimoPulso) {
+      estado.ultimoPulso = pulso;
+      const t = Math.floor(pulso / c.sub) % n;
+      clique(pulso % c.sub !== 0 ? 'sub' : t === 0 ? 'forte' : 'tempo');
+      if (pulso % c.sub === 0) {
+        $('bigbeat').textContent = t + 1;
+        document.querySelectorAll('#passos li').forEach(li => li.classList.toggle('on', Number(li.dataset.i) === t));
+      }
+    }
+    const tempos = pulsos / c.sub;
+    tempo = Math.floor(tempos) % n;
+    frac = tempos - Math.floor(tempos);
+  }
+
+  ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  p.beats.forEach((b, i) => {
+    const ativo = i === tempo && frac < 0.35;
+    ctx.fillStyle = ativo ? '#2f5d8a' : '#fff';
+    ctx.strokeStyle = '#2f5d8a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(b[0], b[1], 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = ativo ? '#fff' : '#2f5d8a';
+    ctx.fillText(i + 1, b[0], b[1] + 1);
+  });
+
+  // a mão sai rápido do tempo, desacelera no meio do caminho e acelera para cair no próximo
+  let pos = p.beats[0];
+  if (tempo >= 0) {
+    const e = frac < 0.5 ? 0.5 * Math.sin(frac * Math.PI) : 1 - 0.5 * Math.sin(frac * Math.PI);
+    pos = ponto(p.beats[tempo], p.ctrl[tempo], p.beats[(tempo + 1) % n], e);
+  }
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath(); ctx.arc(pos[0], pos[1], 9, 0, Math.PI * 2); ctx.fill();
+
+  requestAnimationFrame(desenhar);
+}
+
+// ---------- Início ----------
+for (const sel of [$('compasso'), $('compassoTreino')]) {
+  sel.innerHTML = Object.keys(COMPASSOS).map(c => `<option>${c}</option>`).join('');
+  sel.value = '4/4';
+}
+renderFiltros(); renderLista(); escolherCompasso('4/4');
+requestAnimationFrame(desenhar);
+</script>
+</body>
+</html>
