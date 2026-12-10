@@ -31,7 +31,7 @@ Site de estudo musical para quem está aprendendo música na CCB: marcação de 
 - Marque cada hino como "Estudando" ou "Sei solfejar" e filtre a lista por isso
 
 ### 🧠 Treinos
-- **Leitura de notas** na clave de sol e de fá, com e sem linhas suplementares
+- **Leitura de notas** na clave de sol e de fá, só na pauta ou com até 4 notas acima e abaixo dela (linhas suplementares)
 - **Figuras e compassos:** nomes e valores das figuras e pausas, pontos de aumento, tempos do compasso, simples e composto, direção da mão
 - **Intervalos** de ouvido, em três níveis
 - **Ritmo** em 2/4, 3/4, 4/4, 2/2, 3/2, 6/8, 9/8 e 12/8: toque no tempo certo (na tela ou na barra de espaço) e veja se adiantou ou atrasou

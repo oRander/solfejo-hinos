@@ -7,10 +7,10 @@ function desenharPauta(el, itens, op = {}) {
   el.innerHTML = '';
   const largura = op.largura || 240;
   const r = new VF.Renderer(el, VF.Renderer.Backends.SVG);
-  r.resize(largura + 20, 150);
+  r.resize(largura + 20, 185);
   const ctx = r.getContext();
   ctx.scale(1.25, 1.25);
-  const stave = new VF.Stave(5, 8, largura / 1.25);
+  const stave = new VF.Stave(5, 28, largura / 1.25);
   if (op.clef) stave.addClef(op.clef);
   if (op.time) stave.addTimeSignature(op.time);
   stave.setContext(ctx).draw();
@@ -32,6 +32,12 @@ function desenharPauta(el, itens, op = {}) {
 const SEMITOM = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
 const midiDaTecla = k => { const [l, o] = k.split('/'); return SEMITOM[l[0]] + (Number(o) + 1) * 12; };
 const nomeDaTecla = k => LETRA_PT[k[0].toUpperCase()];
+// anda n notas (graus) para cima ou para baixo: deslocar('e/4', -2) = 'c/4'
+function deslocar(k, n) {
+  const ordem = 'cdefgab', [l, o] = k.split('/');
+  const g = ordem.indexOf(l) + Number(o) * 7 + n;
+  return `${ordem[((g % 7) + 7) % 7]}/${Math.floor(g / 7)}`;
+}
 function faixa(de, ate) {
   const ordem = 'cdefgab', out = [];
   let [l, o] = de.split('/'); o = Number(o);
@@ -56,13 +62,14 @@ function opcoesCom(certa, todas, n = 4) {
 const TREINOS = {
   notas: {
     titulo: '🎼 Leitura de notas', desc: 'Veja a nota na pauta e diga o nome dela.',
-    niveis: ['Clave de sol · na pauta', 'Clave de sol · com linhas suplementares', 'Clave de fá · na pauta', 'Clave de fá · com linhas suplementares', 'Misturado'],
+    niveis: ['Clave de sol', 'Clave de fá', 'Clave de sol e de fá misturadas'],
     gerar(nivel) {
-      const pools = [
-        ['treble', faixa('d/4', 'g/5')], ['treble', faixa('g/3', 'd/6')],
-        ['bass', faixa('f/2', 'b/3')], ['bass', faixa('b/1', 'f/4')],
-      ];
-      const [clef, notas] = nivel === 4 ? sorteio([pools[1], pools[3]]) : pools[nivel];
+      // da 1ª à 5ª linha da pauta, mais "fora" notas acima e abaixo (espaços e linhas suplementares)
+      const fora = Number($('notasFora').value);
+      const PAUTAS = { treble: ['e/4', 'f/5'], bass: ['g/2', 'a/3'] };
+      const clef = nivel === 2 ? sorteio(['treble', 'bass']) : nivel === 1 ? 'bass' : 'treble';
+      const [baixo, alto] = PAUTAS[clef];
+      const notas = faixa(deslocar(baixo, -fora), deslocar(alto, fora));
       let k; do { k = sorteio(notas); } while (k === this.ultima && notas.length > 1);
       this.ultima = k;
       return {
@@ -153,6 +160,8 @@ function abrirTreino(tipo) {
   if (!TREINOS[tipo]) { $('menuTreinos').hidden = false; $('treinoArea').hidden = true; return; }
   const T = TREINOS[tipo];
   Object.assign(quiz, { tipo, certas: 0, total: 0, seq: 0, nivel: loja.ler('nivel-' + tipo, 0) });
+  if (quiz.nivel >= T.niveis.length) quiz.nivel = 0;
+  $('notasFora').hidden = tipo !== 'notas';
   $('menuTreinos').hidden = true; $('treinoArea').hidden = false;
   $('treinoTitulo').textContent = T.titulo;
   $('treinoNivel').innerHTML = T.niveis.map((n, i) => `<option value="${i}">${n}</option>`).join('');
@@ -161,6 +170,11 @@ function abrirTreino(tipo) {
   atualizarPlacar();
   if (tipo === 'ritmo') novoRitmo(); else novaPergunta();
 }
+$('notasFora').value = loja.ler('notas-fora', 4);
+$('notasFora').addEventListener('change', () => {
+  loja.gravar('notas-fora', Number($('notasFora').value));
+  quiz.seq = 0; atualizarPlacar(); novaPergunta();
+});
 $('treinoNivel').addEventListener('change', () => {
   quiz.nivel = Number($('treinoNivel').value);
   loja.gravar('nivel-' + quiz.tipo, quiz.nivel);

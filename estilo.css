@@ -147,7 +147,7 @@ button.loop-on { background: var(--fogo); border-color: var(--fogo); color: #fff
 .cartao small { color: var(--muted); }
 .treino { max-width: 620px; margin: 0 auto; }
 .treino-topo { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
-.treino-topo select { width: auto; flex: 1; min-width: 180px; }
+.treino-topo select { width: auto; flex: 1; min-width: 160px; }
 .placar { display: flex; gap: 14px; font-size: .9rem; color: var(--muted); margin-bottom: 8px; }
 .placar b { color: var(--ink); }
 .pergunta { font-size: 1.1rem; font-weight: 600; text-align: center; margin: 8px 0 12px; min-height: 1.4em; }
