@@ -220,7 +220,8 @@ const BLOCOS = [
   [{ d: '8', b: 0.5 }, { d: '8', b: 0.5 }], [{ d: 'qr', b: 1, p: true }],        // médio
   [{ d: 'q', b: 1.5, dots: 1 }, { d: '8', b: 0.5 }], [{ d: '8r', b: 0.5, p: true }, { d: '8', b: 0.5 }], // difícil
 ];
-const ritmo = { figuras: [], bpm: 70, fim: 0, toques: [], esperados: [], timer: null, ouvindo: false };
+const ritmo = { figuras: [], bpm: 70, fim: 0, toques: [], esperados: [], timer: null, ouvindo: false, vf: [], anim: 0 };
+const MSG_INICIAL = 'Aperte <b>🔊 Ouvir</b> para escutar o ritmo, ou <b>▶ Começar</b> para tocar.';
 
 function novoRitmo() {
   const usar = BLOCOS.slice(0, [2, 4, 6][quiz.nivel]);
@@ -235,11 +236,12 @@ function novoRitmo() {
   ritmo.figuras = figs;
   desenharRitmo();
   $('rResultado').innerHTML = '';
-  $('rFeedback').textContent = 'Aperte "Começar": conte 4 batidas e toque no botão grande a cada nota.';
+  $('rFeedback').textContent = '';
+  mostrarContagem('', MSG_INICIAL, -1);
   $('rFeedback').className = 'feedback';
 }
 function desenharRitmo() {
-  desenharPauta($('rDesenho'), ritmo.figuras.map(f => ({ keys: ['b/4'], duration: f.d, dots: f.dots })), { time: '4/4', largura: 300, feixes: true });
+  ritmo.vf = desenharPauta($('rDesenho'), ritmo.figuras.map(f => ({ keys: ['b/4'], duration: f.d, dots: f.dots })), { time: '4/4', largura: 300, feixes: true });
 }
 
 function iniciarRitmo(soOuvir) {
@@ -254,26 +256,63 @@ function iniciarRitmo(soOuvir) {
     if (!f.p) { ritmo.esperados.push(tm + b * tb); if (soOuvir) somClique('bloco', tm + b * tb); }
     b += f.b;
   }
-  ritmo.toques = []; ritmo.ouvindo = !soOuvir; ritmo.fim = tm + 4 * tb + 0.35;
+  Object.assign(ritmo, { toques: [], ouvindo: !soOuvir, fim: tm + 4 * tb + 0.35, t0, tm, tb, soOuvir });
   $('rResultado').innerHTML = '';
-  $('rFeedback').textContent = soOuvir ? 'Ouça o ritmo…' : 'Conte: 1, 2, 3, 4… e toque!';
-  $('rFeedback').className = 'feedback';
-  ritmo.timer = setTimeout(() => soOuvir ? ($('rFeedback').textContent = 'Agora é sua vez: aperte "Começar".') : avaliarRitmo(), (ritmo.fim - a.currentTime) * 1000);
+  $('rFeedback').textContent = ''; $('rFeedback').className = 'feedback';
+  ritmo.timer = setTimeout(() => {
+    pararAnimacao();
+    if (soOuvir) mostrarContagem('', 'Agora é a sua vez: aperte <b>▶ Começar</b>.', -1); else avaliarRitmo();
+  }, (ritmo.fim - a.currentTime) * 1000);
+  ritmo.anim = requestAnimationFrame(animarRitmo);
 }
-function pararRitmo() { clearTimeout(ritmo.timer); ritmo.ouvindo = false; }
+function pararRitmo() { clearTimeout(ritmo.timer); ritmo.ouvindo = false; pararAnimacao(); }
+function pararAnimacao() { cancelAnimationFrame(ritmo.anim); acenderNota(-1); }
+
+function mostrarContagem(classe, msg, tempo) {
+  $('rContagem').className = 'contagem-ritmo ' + classe;
+  if ($('rMsg').innerHTML !== msg) $('rMsg').innerHTML = msg;
+  $('rTempos').querySelectorAll('span').forEach((s, i) => s.classList.toggle('on', i === tempo));
+}
+function acenderNota(idx) {
+  ritmo.vf.forEach((n, i) => {
+    const el = n.getSVGElement?.() || document.getElementById('vf-' + n.getAttribute('id'));
+    el?.classList.toggle('ativa', i === idx);
+  });
+}
+// contagem grande (1 2 3 4) e depois "Sua vez!", acendendo a nota que deve soar
+function animarRitmo() {
+  ritmo.anim = requestAnimationFrame(animarRitmo);
+  const agora = audio.currentTime, { t0, tm, tb } = ritmo;
+  if (agora < t0) return mostrarContagem('conta', 'Prepare-se…', -1);
+  if (agora < tm) {
+    const n = Math.floor((agora - t0) / tb);
+    acenderNota(-1);
+    return mostrarContagem('conta', ritmo.soOuvir ? `Contagem: ${n + 1}… (ainda não toca)` : n < 3 ? `Contagem: ${n + 1}… espere` : '4… prepare!', n);
+  }
+  const pos = (agora - tm) / tb, n = Math.min(3, Math.floor(pos));
+  let b = 0, idx = -1;
+  ritmo.figuras.forEach((f, i) => { if (pos >= b && pos < b + f.b) idx = i; b += f.b; });
+  acenderNota(idx);
+  mostrarContagem('vez', ritmo.soOuvir ? '🔊 Ouça o ritmo' : '👉 SUA VEZ! Toque em cada nota', n);
+}
 
 function bater(e) {
   if (e) e.preventDefault();
   $('tapBtn').classList.add('batida'); setTimeout(() => $('tapBtn').classList.remove('batida'), 90);
   if (!ritmo.ouvindo || !audio) return;
-  const lat = audio.outputLatency || audio.baseLatency || 0;
-  ritmo.toques.push(audio.currentTime - lat);
+  const lat = audio.outputLatency || audio.baseLatency || 0, t = audio.currentTime - lat;
+  if (t < ritmo.tm - 0.25) {   // ainda na contagem: não conta como erro
+    $('tapBtn').classList.add('cedo'); setTimeout(() => $('tapBtn').classList.remove('cedo'), 250);
+    return;
+  }
+  ritmo.toques.push(t);
 }
 $('tapBtn').addEventListener('pointerdown', bater);
 document.addEventListener('keydown', e => { if (e.code === 'Space' && paginaAtual() === 'treinos' && quiz.tipo === 'ritmo' && !$('ritmo').hidden) bater(e); });
 
 function avaliarRitmo() {
   ritmo.ouvindo = false;
+  mostrarContagem('', 'Terminou! Aperte <b>▶ Começar</b> para tentar de novo, ou <b>Outro ritmo</b>.', -1);
   const usados = new Set();
   let ok = 0;
   const partes = ritmo.esperados.map((t, i) => {

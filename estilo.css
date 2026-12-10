@@ -164,6 +164,19 @@ button.loop-on { background: var(--fogo); border-color: var(--fogo); color: #fff
 .resultado-ritmo .ok { background: var(--ok-soft); color: var(--ok); }
 .resultado-ritmo .erro { background: var(--erro-soft); color: var(--erro); }
 
+.contagem-ritmo { text-align: center; margin: 4px 0 12px; padding: 12px; border-radius: 14px; background: var(--bg); border: 2px solid var(--line); transition: background .15s, border-color .15s; }
+.contagem-ritmo .rc-msg { font-size: 1.05rem; font-weight: 700; min-height: 1.5em; }
+.contagem-ritmo.conta { background: #fff4e0; border-color: var(--fogo); }
+.contagem-ritmo.conta .rc-msg { color: #9a5a10; }
+.contagem-ritmo.vez { background: var(--ok-soft); border-color: var(--ok); }
+.contagem-ritmo.vez .rc-msg { color: var(--ok); font-size: 1.3rem; }
+.rc-tempos { display: flex; justify-content: center; gap: 10px; margin-top: 8px; }
+.rc-tempos span { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 800; background: #fff; border: 2px solid var(--line); color: var(--muted); }
+.contagem-ritmo.conta .rc-tempos span.on { background: var(--fogo); border-color: var(--fogo); color: #fff; transform: scale(1.12); }
+.contagem-ritmo.vez .rc-tempos span.on { background: var(--ok); border-color: var(--ok); color: #fff; transform: scale(1.12); }
+#rDesenho .ativa path, #rDesenho .ativa use, #rDesenho .ativa text { fill: var(--hot); stroke: var(--hot); }
+.tap.cedo { background: var(--muted); border-color: var(--muted); }
+
 /* ---------- Afinador ---------- */
 .afinador { max-width: 520px; margin: 0 auto; text-align: center; }
 .nota-afinador { font-size: 4.4rem; font-weight: 800; line-height: 1; margin: 10px 0 0; color: var(--ink); }
