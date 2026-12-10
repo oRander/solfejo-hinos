@@ -31,8 +31,6 @@
   .num { min-width: 38px; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
   .tag { margin-left: auto; font-size: .78rem; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
   .empty { color: var(--muted); font-size: .9rem; padding: 14px 4px; }
-  details { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
-  summary { cursor: pointer; font-weight: 600; font-size: .95rem; }
   .stage { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 20px; align-items: start; }
   @media (max-width: 700px) { .stage { grid-template-columns: 1fr; } }
   canvas { width: 100%; max-width: 360px; aspect-ratio: 1; display: block; margin: 0 auto; background: #fbfaf7; border-radius: 12px; border: 1px solid var(--line); }
@@ -72,59 +70,20 @@
 
 <main>
   <section class="card">
+    <label for="instrumento" style="margin-top:0">Hinário do seu instrumento</label>
+    <select id="instrumento"></select>
     <div class="row">
       <div>
-        <label for="fGrupo">Hinário</label>
-        <select id="fGrupo"></select>
-      </div>
-      <div style="flex:.8">
         <label for="busca">Buscar</label>
         <input id="busca" placeholder="Nº ou nome" inputmode="search">
       </div>
+      <div style="flex:.7">
+        <label for="fCompasso">Compasso</label>
+        <select id="fCompasso"></select>
+      </div>
     </div>
-    <label for="fCompasso">Compasso</label>
-    <select id="fCompasso"></select>
     <div class="list" id="lista"></div>
 
-    <details id="cadastro">
-      <summary id="formTitulo">Cadastrar hino de outro hinário</summary>
-      <form id="form">
-        <div class="row">
-          <div>
-            <label for="hinario">Hinário</label>
-            <input id="hinario" list="hinarios" required placeholder="Ex.: Hinário 4">
-            <datalist id="hinarios"></datalist>
-          </div>
-          <div style="flex:.6">
-            <label for="numero">Número</label>
-            <input id="numero" type="number" min="1" required>
-          </div>
-        </div>
-        <label for="nome">Nome (opcional)</label>
-        <input id="nome">
-        <div class="row">
-          <div>
-            <label for="compasso">Compasso</label>
-            <select id="compasso"></select>
-          </div>
-          <div>
-            <label for="bpm">Andamento (bpm)</label>
-            <input id="bpm" type="number" min="20" max="220" value="70">
-          </div>
-        </div>
-        <div class="tools">
-          <button type="submit">Salvar</button>
-          <button type="button" class="ghost" id="cancelar" hidden>Cancelar</button>
-          <button type="button" class="danger" id="excluir" hidden>Excluir</button>
-        </div>
-      </form>
-      <div class="tools">
-        <button class="ghost" id="exportar">Exportar meus hinos</button>
-        <button class="ghost" id="importar">Importar</button>
-        <input type="file" id="arquivo" accept="application/json" hidden>
-      </div>
-      <p class="hint">Os hinos cadastrados aqui ficam salvos neste navegador. O andamento é em batidas da mão por minuto.</p>
-    </details>
   </section>
 
   <section class="card">
@@ -160,7 +119,6 @@
       <input type="range" id="bpmRange" min="20" max="200" value="70" aria-label="Andamento">
       <label><input type="checkbox" id="som" checked> Metrônomo</label>
       <label><input type="checkbox" id="contagem" checked> Contar 1 compasso antes</label>
-      <label>Afinação <select id="afinacao"></select></label>
     </div>
   </section>
 </main>
@@ -230,41 +188,19 @@ function marcacaoPadrao(compasso, figura, bpm) {
 }
 
 // ---------- Dados ----------
-const GRUPOS = {
-  oficiais: 'Hinário 5 · Oficiais (1–430)',
-  jovens: 'Hinário 5 · Jovens e menores (431–480)',
-  coros: 'Hinário 5 · Coros',
-};
 const hinario5 = HINARIO5.map(([t, numero, titulo, compassos, figura, min, max]) => ({
   key: `${t}${numero}`, numero, titulo, compassos, figura, min, max, arquivo: t === 'c' ? 'coro' : 'hino',
-  grupo: t === 'c' ? 'coros' : numero > 430 ? 'jovens' : 'oficiais',
+  ordem: t === 'c' ? 1000 + numero : numero, num: t === 'c' ? `C${numero}` : numero,
   rotulo: t === 'c' ? `Coro ${numero}` : `Hino ${numero}`,
 }));
 
-const KEY = 'solfejo-hinos-v1';
-let meus = JSON.parse(localStorage.getItem(KEY) || '[]'); // {id, hinario, numero, nome, compasso, bpm}
-const salvarMeus = () => localStorage.setItem(KEY, JSON.stringify(meus));
-const deMeu = h => ({
-  key: h.id, numero: h.numero, titulo: h.nome || '', compassos: [h.compasso],
-  figura: config(h.compasso).unidade, min: h.bpm, max: h.bpm,
-  grupo: 'meu:' + h.hinario, rotulo: `${h.hinario} · ${h.numero}`, meu: h,
-});
-
-let selecionado = null, editando = null;
+let selecionado = null;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function todos() { return [...hinario5, ...meus.map(deMeu)]; }
+const todos = () => hinario5;
 
 function renderFiltros() {
-  const atual = $('fGrupo').value || 'oficiais';
-  const outros = [...new Set(meus.map(h => h.hinario))].sort();
-  $('fGrupo').innerHTML =
-    Object.entries(GRUPOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('') +
-    outros.map(h => `<option value="meu:${esc(h)}">${esc(h)}</option>`).join('');
-  $('fGrupo').value = [...$('fGrupo').options].some(o => o.value === atual) ? atual : 'oficiais';
-  $('hinarios').innerHTML = outros.map(h => `<option value="${esc(h)}">`).join('');
-
   const usados = [...new Set(todos().flatMap(h => h.compassos))]
     .sort((a, b) => Object.keys(COMPASSOS).indexOf(a) - Object.keys(COMPASSOS).indexOf(b));
   const fc = $('fCompasso').value;
@@ -273,17 +209,16 @@ function renderFiltros() {
 }
 
 function renderLista() {
-  const g = $('fGrupo').value, fc = $('fCompasso').value;
+  const fc = $('fCompasso').value;
   const q = $('busca').value.trim().toLowerCase();
   const sem = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const itens = todos()
-    .filter(h => h.grupo === g)
     .filter(h => !fc || h.compassos.includes(fc))
-    .filter(h => !q || String(h.numero).startsWith(q) || sem(h.titulo).includes(sem(q)))
-    .sort((a, b) => a.numero - b.numero);
+    .filter(h => !q || String(h.num).toLowerCase().startsWith(q) || sem(h.titulo).includes(sem(q)))
+    .sort((a, b) => a.ordem - b.ordem);
   $('lista').innerHTML = itens.length ? itens.map(h => `
     <div class="item ${h.key === selecionado ? 'sel' : ''}" data-key="${esc(h.key)}">
-      <span class="num">${h.numero}</span>
+      <span class="num">${esc(h.num)}</span>
       <span>${esc(h.titulo)}</span>
       <span class="tag">${h.compassos.join(' · ')}</span>
     </div>`).join('')
@@ -295,10 +230,8 @@ $('lista').addEventListener('click', e => {
   if (!el) return;
   const h = todos().find(x => x.key === el.dataset.key);
   selecionarHino(h);
-  if (h.meu) abrirEdicao(h.meu); else limparForm();
   if (matchMedia('(max-width: 860px)').matches) $('tela').scrollIntoView({ behavior: 'smooth' });
 });
-$('fGrupo').addEventListener('change', renderLista);
 $('fCompasso').addEventListener('change', renderLista);
 $('busca').addEventListener('input', renderLista);
 
@@ -325,7 +258,7 @@ function selecionarHino(h) {
   selecionado = h.key;
   estado.hino = h;
   $('hinoTitulo').textContent = h.titulo || h.rotulo;
-  const and = h.meu ? `${h.min} bpm` : `${figuraReal(h.compassos[0], h.figura)} = ${h.min}${h.max !== h.min ? '–' + h.max : ''}`;
+  const and = `${figuraReal(h.compassos[0], h.figura)} = ${h.min}${h.max !== h.min ? '–' + h.max : ''}`;
   $('hinoSub').textContent = `${h.rotulo} · Andamento: ${and}`;
   const medio = Math.round((h.min + h.max) / 2);
   estado.compasso = h.compassos[0];
@@ -391,15 +324,31 @@ function atualizarPainel() {
 }
 
 // ---------- Partitura ----------
+// Cada instrumento lê o hinário na sua afinação (fonte: descrição dos repositórios do Hinário 5)
+const INSTRUMENTOS = [
+  ['do', 'Violino'], ['do', 'Violoncelo'], ['do', 'Órgão'], ['do', 'Flauta'], ['do', 'Oboé'], ['do', 'Fagote'],
+  ['do', 'Trombone'], ['do', 'Bombardino'], ['do', 'Tuba'],
+  ['sib', 'Clarinete'], ['sib', 'Saxofone soprano'], ['sib', 'Saxofone tenor'], ['sib', 'Trompete'],
+  ['sib', 'Cornet'], ['sib', 'Flugelhorn'], ['sib', 'Trompa em Si♭'],
+  ['mib-2s', 'Saxofone alto'], ['mib-2s', 'Saxofone barítono'], ['mib-2s', 'Clarinete alto'],
+  ['fa', 'Trompa em Fá'], ['fa', 'Corne-inglês'],
+  ['re', 'Requinta'], ['re', 'Trompete piccolo'],
+  ['la', "Oboé d'amore"], ['la', 'Clarinete em Lá'],
+  ['sol', 'Flauta contralto'],
+];
+const GRUPO_AFIN = { do: 'Hinário em Dó', sib: 'Hinário em Si♭', 'mib-2s': 'Hinário em Mi♭', fa: 'Hinário em Fá', re: 'Hinário em Ré', la: 'Hinário em Lá', sol: 'Hinário em Sol' };
+$('instrumento').innerHTML = Object.entries(GRUPO_AFIN).map(([a, g]) => `<optgroup label="${g}">` +
+  INSTRUMENTOS.filter(i => i[0] === a).map(i => `<option value="${esc(i[1])}">${esc(i[1])}</option>`).join('') + '</optgroup>').join('');
+const salvo = localStorage.getItem('solfejo-instrumento');
+$('instrumento').value = INSTRUMENTOS.some(i => i[1] === salvo) ? salvo : 'Violino';
+const afinacao = () => INSTRUMENTOS.find(i => i[1] === $('instrumento').value)[0];
+$('instrumento').addEventListener('change', () => {
+  localStorage.setItem('solfejo-instrumento', $('instrumento').value);
+  if (estado.hino) { parar(true); carregarPartitura(estado.hino); }
+});
+
 const cachePartituras = new Map();
 let pedidoPartitura = 0;
-const salva = localStorage.getItem('solfejo-afinacao');
-$('afinacao').innerHTML = Object.entries(AFINACOES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-$('afinacao').value = AFINACOES[salva] ? salva : 'do';
-$('afinacao').addEventListener('change', () => {
-  localStorage.setItem('solfejo-afinacao', $('afinacao').value);
-  if (estado.hino && !estado.hino.meu) { parar(true); carregarPartitura(estado.hino); }
-});
 
 function mostrarMsg(txt) {
   $('scoreMsg').textContent = txt; $('scoreMsg').hidden = !txt;
@@ -409,10 +358,9 @@ function mostrarMsg(txt) {
 async function carregarPartitura(h) {
   estado.part = null;
   renderChips();
-  if (h.meu) { mostrarMsg('Partitura disponível só para os hinos do Hinário 5.'); return; }
   if (typeof Vex === 'undefined') { mostrarMsg('Não foi possível carregar o desenho da partitura. Verifique a internet e recarregue a página.'); return; }
   const pedido = ++pedidoPartitura;
-  const afin = $('afinacao').value;
+  const afin = afinacao();
   const chave = `${afin}/${h.arquivo}-${h.numero}`;
   mostrarMsg('Carregando partitura…');
   try {
@@ -429,6 +377,7 @@ async function carregarPartitura(h) {
     desenharPartitura($('scoreInner'), part);
     estado.part = part;
     estado.tick = 0;
+    if (part.estrofes > 1) $('hinoSub').textContent += ` · ${part.estrofes} estrofes`;
     renderChips();
   } catch (err) {
     if (pedido !== pedidoPartitura) return;
@@ -443,9 +392,7 @@ $('score').addEventListener('click', e => {
   const box = $('score').getBoundingClientRect();
   const desloc = box.width * 0.35 - xDoTick(part, estado.tick);
   const x = e.clientX - box.left - desloc;
-  const mi = part.medidas.findIndex(M => x >= M.x0 && x < M.x1);
-  if (mi < 0) return;
-  const seg = part.seq.find(s => s.m === mi && s.inicio >= estado.tick) || part.seq.find(s => s.m === mi);
+  const seg = part.seq.find(s => x >= s.x0 && x < s.x1);
   if (!seg) return;
   estado.tick = seg.inicio; estado.ultimoPulso = null;
   if (estado.tocando) rebase();
@@ -539,7 +486,8 @@ function quadro(agora) {
       estado.ultimoPulso = pulso;
       clique(sub % c.sub !== 0 ? 'sub' : tempo === 0 ? 'forte' : 'tempo');
       $('bigbeat').textContent = tempo + 1;
-      $('status').textContent = estado.tick < 0 ? 'Prepare-se…' : '';
+      $('status').textContent = estado.tick < 0 ? 'Prepare-se…'
+        : part && part.estrofes > 1 ? `Estrofe ${segmentoDoTick(part, estado.tick).estrofe} de ${part.estrofes}` : '';
       document.querySelectorAll('#passos li').forEach(li => li.classList.toggle('on', Number(li.dataset.i) === tempo));
     }
   }
@@ -585,73 +533,8 @@ function quadro(agora) {
   requestAnimationFrame(quadro);
 }
 
-// ---------- Cadastro de outros hinos ----------
-function abrirEdicao(h) {
-  editando = h.id;
-  $('cadastro').open = true;
-  $('formTitulo').textContent = 'Editar hino';
-  $('hinario').value = h.hinario; $('numero').value = h.numero; $('nome').value = h.nome || '';
-  $('compasso').value = h.compasso; $('bpm').value = h.bpm;
-  $('cancelar').hidden = $('excluir').hidden = false;
-}
-function limparForm() {
-  editando = null;
-  $('formTitulo').textContent = 'Cadastrar hino de outro hinário';
-  $('numero').value = ''; $('nome').value = '';
-  $('cancelar').hidden = $('excluir').hidden = true;
-}
-$('form').addEventListener('submit', e => {
-  e.preventDefault();
-  const dados = {
-    hinario: $('hinario').value.trim(), numero: Number($('numero').value), nome: $('nome').value.trim(),
-    compasso: $('compasso').value, bpm: Number($('bpm').value) || 70,
-  };
-  if (/^hin[aá]rio\s*(n[ºo°.]*\s*)?5$/i.test(dados.hinario)) {
-    $('hinario').setCustomValidity('O Hinário 5 já está todo no app'); $('hinario').reportValidity(); return;
-  }
-  if (meus.some(h => h.hinario === dados.hinario && h.numero === dados.numero && h.id !== editando)) {
-    $('numero').setCustomValidity('Esse hino já está cadastrado'); $('numero').reportValidity(); return;
-  }
-  let h;
-  if (editando) { h = meus.find(x => x.id === editando); Object.assign(h, dados); }
-  else { h = { id: crypto.randomUUID(), ...dados }; meus.push(h); }
-  salvarMeus(); renderFiltros();
-  $('fGrupo').value = 'meu:' + h.hinario;
-  selecionarHino(deMeu(h)); limparForm();
-});
-$('hinario').addEventListener('input', () => $('hinario').setCustomValidity(''));
-$('numero').addEventListener('input', () => $('numero').setCustomValidity(''));
-$('cancelar').addEventListener('click', limparForm);
-$('excluir').addEventListener('click', () => {
-  meus = meus.filter(h => h.id !== editando);
-  salvarMeus(); limparForm(); renderFiltros(); renderLista();
-});
-$('exportar').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(meus.map(({ id, ...h }) => h), null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'meus-hinos.json'; a.click();
-  URL.revokeObjectURL(a.href);
-});
-$('importar').addEventListener('click', () => $('arquivo').click());
-$('arquivo').addEventListener('change', async e => {
-  const file = e.target.files[0]; if (!file) return;
-  try {
-    let n = 0;
-    for (const x of JSON.parse(await file.text())) {
-      if (!x.hinario || !x.numero || !COMPASSOS[x.compasso]) continue;
-      const dados = { hinario: x.hinario, numero: Number(x.numero), nome: x.nome || '', compasso: x.compasso, bpm: Number(x.bpm) || 70 };
-      const ex = meus.find(h => h.hinario === dados.hinario && h.numero === dados.numero);
-      if (ex) Object.assign(ex, dados); else meus.push({ id: crypto.randomUUID(), ...dados });
-      n++;
-    }
-    salvarMeus(); renderFiltros(); renderLista();
-    $('hinoSub').textContent = `${n} hino(s) importado(s).`;
-  } catch { $('hinoSub').textContent = 'Arquivo inválido.'; }
-  e.target.value = '';
-});
-
 // ---------- Início ----------
-for (const sel of [$('compasso'), $('compassoTreino')]) {
+for (const sel of [$('compassoTreino')]) {
   sel.innerHTML = Object.keys(COMPASSOS).map(c => `<option>${c}</option>`).join('');
   sel.value = '4/4';
 }

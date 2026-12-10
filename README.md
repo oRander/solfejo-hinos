@@ -7,14 +7,21 @@ Escolha o hino e o app mostra o desenho da mão animado no compasso e no andamen
 **Acesse:** https://orander.github.io/solfejo-hinos/
 
 ## Recursos
-- Os 480 hinos e 6 coros do Hinário 5, com busca por número ou nome e filtro por compasso
+- Os 480 hinos e 6 coros do Hinário 5 numa lista só (coros como C1 a C6), com busca por número ou nome e filtro por compasso
+- Escolha do hinário pelo instrumento, com o violino como padrão:
+  - **Dó:** violino, violoncelo, órgão, flauta, oboé, fagote, trombone, bombardino e tuba
+  - **Si♭:** clarinete, saxofones soprano e tenor, trompete, cornet, flugelhorn e trompa em Si♭
+  - **Mi♭:** saxofones alto e barítono, clarinete alto
+  - **Fá:** trompa em Fá, corne-inglês
+  - **Ré:** requinta, trompete piccolo
+  - **Lá:** oboé d'amore, clarinete em Lá
+  - **Sol:** flauta contralto
+- Hino inteiro, com todas as estrofes escritas em sequência, mesmo quando a música se repete
+- Partitura passando sob uma régua, sincronizada com a mão. Inclui casas de 1ª e 2ª vez, mudanças de compasso e anacruse. É só clicar num compasso para começar dali
 - Animação da marcação para 2/4, 3/4, 4/4, 2/2, 3/2, 3/8, 6/8, 9/8, 12/8, 6/4 e 9/4
 - 6/8 e 6/4 marcados em 6 ou em 2 tempos, conforme o andamento
-- Partitura passando sob uma régua, sincronizada com a mão. Inclui repetições e casas de 1ª e 2ª vez, mudanças de compasso e anacruse. É só clicar num compasso para começar dali
-- Partitura nas afinações Dó, Ré, Mi♭, Fá, Sol, Lá e Si♭
 - Contagem de um compasso antes de começar
 - Metrônomo com tempo forte e subdivisões
-- Cadastro de hinos de outros hinários, com exportação e importação
 
 ## Como rodar
 Não precisa instalar nada: basta abrir o `index.html` no navegador.

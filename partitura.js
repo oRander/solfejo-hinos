@@ -2,7 +2,6 @@
 // (com repetições e casas) e desenha a pauta dupla em uma faixa horizontal usando VexFlow.
 // Os arquivos são buscados direto do repositório público do autor, não ficam guardados aqui.
 
-const AFINACOES = { do: 'Dó', re: 'Ré', 'mib-2s': 'Mi♭', fa: 'Fá', sol: 'Sol', la: 'Lá', sib: 'Si♭' };
 
 function urlPartitura(afinacao, tipo, numero) {
   return `https://raw.githubusercontent.com/eneiasramos/ccb-hinario-5-${afinacao}/master/${afinacao}/musescore/xml/${tipo}-${numero}.mscx`;
@@ -35,6 +34,7 @@ function lerPartitura(texto) {
   }
 
   const brutas = [];
+  let linhas = 1;
   const pautas = [...score.children].filter(e => e.tagName === 'Staff');
   pautas.slice(0, 2).forEach((st, si) => {
     const chrom = transp[st.getAttribute('id')] || 0;
@@ -84,6 +84,7 @@ function lerPartitura(texto) {
               ev.notas.push({ altura: Number(txtFilho(n, 'pitch')) - chrom, tpc, liga: !!filho(n, 'Tie') });
             }
             ev.notas.sort((a, b) => a.altura - b.altura);
+            if (si === 0) for (const l of el.children) if (l.tagName === 'Lyrics') linhas = Math.max(linhas, Number(txtFilho(l, 'no') || 0) + 1);
             md.eventos[si].push(ev);
             cursor += dur;
             break;
@@ -127,8 +128,8 @@ function lerPartitura(texto) {
     let pos = 0;
     seq.forEach((s, k) => {
       const m = medidas[s.m], nom = nominal(m.ts);
-      if (m.len >= nom || m.mudaCompasso && k > 0) pos = 0;
-      else if (k === 0) pos = nom - m.len;
+      if (s.m === 0 && m.len < nom) pos = nom - m.len;   // anacruse (no começo de cada estrofe)
+      else if (m.len >= nom || m.mudaCompasso && k > 0) pos = 0;
       s.pos0 = pos % nom;
       pos = (s.pos0 + m.len) % nom;
     });
@@ -137,10 +138,17 @@ function lerPartitura(texto) {
   posicoes(ordemEscrita);
   ordemEscrita.forEach(s => { medidas[s.m].pos0 = s.pos0; });
 
-  const seq = montarSequencia(medidas);
+  let seq = montarSequencia(medidas);
+  const temCasas = medidas.some(m => m.volta);
+  if (!temCasas && linhas > 1) {
+    const uma = seq, dur = uma.reduce((a, s) => a + medidas[s.m].len, 0);
+    seq = [];
+    for (let e = 1; e <= linhas; e++) for (const s of uma) seq.push({ m: s.m, inicio: s.inicio + (e - 1) * dur, estrofe: e });
+  }
+  const estrofes = Math.max(...seq.map(s => s.estrofe));
   posicoes(seq);
   const total = seq.length ? seq[seq.length - 1].inicio + medidas[seq[seq.length - 1].m].len : 0;
-  return { medidas, seq, total };
+  return { medidas, seq, total, estrofes };
 }
 
 // Ordem de execução com repetições e casas (1ª, 2ª... vez)
@@ -152,7 +160,7 @@ function montarSequencia(ms) {
     if (m.inicioRepeticao && i !== voltou) { inicioSecao = i; passo = 1; }
     voltou = -1;
     if (m.volta && !m.volta.finais.includes(passo)) { i++; continue; }
-    seq.push({ m: i, inicio: t });
+    seq.push({ m: i, inicio: t, estrofe: passo });
     t += m.len;
     if (m.fimRepeticao) {
       let maxCasa = 0;
@@ -192,7 +200,13 @@ function desenharPartitura(el, part) {
   const desenhos = [];
   let x = 10;
 
-  part.medidas.forEach((M, mi) => {
+  const claveAtual = [null, null];
+  part.seq.forEach((S, k) => {
+    const M = part.medidas[S.m];
+    const ant = k ? part.medidas[part.seq[k - 1].m] : null;
+    const novaEstrofe = k === 0 || S.estrofe !== part.seq[k - 1].estrofe;
+    const ultima = k === part.seq.length - 1;
+    const fimEstrofe = !ultima && part.seq[k + 1].estrofe !== S.estrofe;
     const composto = M.ts[0] % 3 === 0 && M.ts[0] > 3;
     const grupoFeixe = composto ? nominal(M.ts) / (M.ts[0] / 3) : (M.ts[1] === 2 ? 960 : 480);
     const vozesPauta = [[], []], feixes = [], tuplets = [], pontosX = [];
@@ -266,33 +280,32 @@ function desenharPartitura(el, part) {
 
     const s1 = new VF.Stave(x, Y1, 100), s2 = new VF.Stave(x, Y2, 100);
     [s1, s2].forEach((s, si) => {
-      if (mi === 0) s.addClef(M.claves[si] || (si ? 'bass' : 'treble'));
-      else if (M.claves[si]) s.addClef(M.claves[si], 'small');
-      if (mi === 0 || M.mudaTom) s.addKeySignature(tom);
-      if (mi === 0 || M.mudaCompasso) s.addTimeSignature(`${M.ts[0]}/${M.ts[1]}`);
-      if (M.inicioRepeticao) s.setBegBarType(VF.Barline.type.REPEAT_BEGIN);
-      if (M.fimRepeticao) s.setEndBarType(VF.Barline.type.REPEAT_END);
-      else if (M.barra === 'double') s.setEndBarType(VF.Barline.type.DOUBLE);
-      else if (M.barra === 'end' || mi === part.medidas.length - 1) s.setEndBarType(VF.Barline.type.END);
+      const clave = M.claves[si] || claveAtual[si] || (si ? 'bass' : 'treble');
+      if (novaEstrofe) s.addClef(clave);
+      else if (clave !== claveAtual[si]) s.addClef(clave, 'small');
+      claveAtual[si] = clave;
+      if (novaEstrofe || ant.tom !== M.tom) s.addKeySignature(tom);
+      if (novaEstrofe || ant.ts.join() !== M.ts.join()) s.addTimeSignature(`${M.ts[0]}/${M.ts[1]}`);
+      if (ultima) s.setEndBarType(VF.Barline.type.END);
+      else if (fimEstrofe || M.barra === 'double' || M.barra === 'end') s.setEndBarType(VF.Barline.type.DOUBLE);
     });
-    if (M.volta) {
-      const T = VF.Volta.type;
-      const tipo = M.volta.primeira && M.volta.ultima ? T.BEGIN_END : M.volta.primeira ? T.BEGIN : M.volta.ultima ? T.END : T.MID;
-      s1.setVoltaType(tipo, M.volta.primeira ? M.volta.rotulo : '', -6);
-    }
     const inicioNotas = Math.max(s1.getNoteStartX(), s2.getNoteStartX());
     const largura = inicioNotas - x + larguraNotas;
     [s1, s2].forEach(s => { s.setWidth(largura); s.setNoteStartX(inicioNotas); });
     if (todas.length) formatter.format(todas, larguraNotas - 14);
-    desenhos.push({ M, s1, s2, vozesPauta, feixes, tuplets, pontosX, mi });
-    M.x0 = x; M.x1 = x + largura;
+    desenhos.push({ M, S, s1, s2, vozesPauta, feixes, tuplets, pontosX, novaEstrofe });
+    S.x0 = x; S.x1 = x + largura;
     x += largura;
   });
 
   renderer.resize(x + 20, ALTURA);
   for (const d of desenhos) {
     d.s1.setContext(ctx).draw(); d.s2.setContext(ctx).draw();
-    if (d.mi === 0) {
+    if (d.novaEstrofe && part.estrofes > 1) {
+      ctx.save(); ctx.setFont('Arial', 13, 'bold'); ctx.setFillStyle('#2f5d8a');
+      ctx.fillText(`${d.S.estrofe}ª estrofe`, d.S.x0 + 4, 16); ctx.restore();
+    }
+    if (d.novaEstrofe) {
       new VF.StaveConnector(d.s1, d.s2).setType(VF.StaveConnector.type.BRACE).setContext(ctx).draw();
       new VF.StaveConnector(d.s1, d.s2).setType(VF.StaveConnector.type.SINGLE_LEFT).setContext(ctx).draw();
     }
@@ -308,8 +321,8 @@ function desenharPartitura(el, part) {
       const px = p.nota.getAbsoluteX();
       if (px > pts[pts.length - 1].x) pts.push({ t: p.t, x: px });
     }
-    pts.push({ t: d.M.len, x: d.M.x1 - 2 });
-    d.M.pontos = pts;
+    pts.push({ t: d.M.len, x: d.S.x1 - 2 });
+    d.S.pontos = pts;
   }
 
   // ligaduras de prolongamento
@@ -330,10 +343,10 @@ function desenharPartitura(el, part) {
 // posição horizontal de um instante da execução
 function xDoTick(part, tick) {
   if (!part.seq.length) return 0;
-  if (tick <= 0) return part.medidas[part.seq[0].m].pontos[0].x;
+  if (tick <= 0) return part.seq[0].pontos[0].x;
   const s = segmentoDoTick(part, tick);
   const M = part.medidas[s.m], t = Math.min(tick - s.inicio, M.len);
-  const p = M.pontos;
+  const p = s.pontos;
   for (let i = 1; i < p.length; i++) {
     if (t <= p[i].t) return p[i - 1].x + (p[i].x - p[i - 1].x) * (t - p[i - 1].t) / (p[i].t - p[i - 1].t || 1);
   }
