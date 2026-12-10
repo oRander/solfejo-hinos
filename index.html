@@ -88,7 +88,8 @@
   .score-msg[hidden] { display: none; }
   .tools { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
   .tools button { padding: 6px 10px; font-size: .85rem; }
-  footer { text-align: center; color: var(--muted); font-size: .78rem; padding: 10px 24px 24px; }
+  footer { text-align: center; color: var(--muted); font-size: .78rem; padding: 6px 24px 24px; line-height: 1.5; }
+  footer p { margin: 2px 0; }
   footer a { color: var(--muted); }
 </style>
 </head>
@@ -160,10 +161,10 @@
 </main>
 
 <footer>
-  Compassos, andamentos e partituras do Hinário 5 vêm do projeto
-  <a href="https://github.com/eneiasramos/ccb-hinario-5-do" target="_blank" rel="noopener">ccb-hinario-5-do</a>, de Enéias Ramos de Melo
-  (as partituras são carregadas direto do repositório dele).
-  Projeto sem vínculo com a CCB. Em caso de dúvida, siga a orientação do seu instrutor.
+  <p>Feito para estudo de solfejo e marcação de compasso.</p>
+  <p>Partituras do Hinário 5: projeto <a href="https://github.com/eneiasramos/ccb-hinario-5-do" target="_blank" rel="noopener">ccb-hinario-5</a>, de Enéias Ramos de Melo
+    · <a href="https://github.com/oRander/solfejo-hinos" target="_blank" rel="noopener">código do app</a></p>
+  <p>Sem vínculo com a CCB. Na dúvida, siga a orientação do seu instrutor.</p>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow.js"></script>
