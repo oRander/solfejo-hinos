@@ -47,6 +47,10 @@ Site de estudo musical para quem está aprendendo música na CCB: marcação de 
 - Página de progresso com a semana, recorde, hinos que você sabe e acertos nos treinos
 - Tudo fica salvo no próprio aparelho, sem cadastro. Dá para exportar e importar o progresso para trocar de aparelho
 
+### 📲 App no celular
+- Dá para instalar o site como app (Android: menu ⋮ → Instalar app; iPhone: Compartilhar → Adicionar à Tela de Início)
+- Abre em tela cheia, com ícone próprio, e os hinos já abertos funcionam sem internet
+
 ## Como rodar
 Não precisa instalar nada: basta abrir o `index.html` no navegador.
 

@@ -173,6 +173,11 @@ function renderProgresso() {
         <span>Dias de estudo</span><span>${diasEstudo}</span>
       </div>
     </div>
+    ${typeof instalado === 'function' && !instalado() ? `<div class="card">
+      <h3>📲 App no celular</h3>
+      <p class="hint" style="margin-top:0">Instale o site como app: ele ganha ícone na tela inicial, abre em tela cheia e os hinos que você já abriu funcionam até sem internet.</p>
+      <button id="instalarProg">Instalar o app</button>
+    </div>` : ''}
     <div class="card">
       <h3>Cópia de segurança</h3>
       <p class="hint" style="margin-top:0">Seu progresso fica salvo só neste aparelho. Para passar para outro celular ou computador, exporte aqui e importe lá.</p>
@@ -184,6 +189,7 @@ function renderProgresso() {
     </div>
   </div>`;
   $('mudarMeta').onclick = () => escolherMeta(false);
+  if ($('instalarProg')) $('instalarProg').onclick = instalarApp;
   $('exportarProg').onclick = () => {
     const blob = new Blob([JSON.stringify(P, null, 1)], { type: 'application/json' });
     const a = document.createElement('a');

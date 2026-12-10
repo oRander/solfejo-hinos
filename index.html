@@ -6,16 +6,26 @@
 <title>Estudo Musical · Hinário 5</title>
 <meta name="description" content="Marcação de compasso dos hinos, partitura com régua, treinos de leitura, ritmo e ouvido, afinador e ofensiva diária.">
 <link rel="stylesheet" href="estilo.css">
+<link rel="icon" href="icones/icone.svg" type="image/svg+xml">
+<link rel="icon" href="icones/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f5d8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Estudo Musical">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 </head>
 <body>
 <header class="topo">
-  <a class="marca" href="#hinos">🎼 Estudo Musical</a>
+  <a class="marca" href="#hinos"><img src="icones/icone.svg" alt="" width="28" height="28">Estudo Musical</a>
   <nav class="nav">
     <a href="#hinos" data-p="hinos"><span class="ico">🎵</span>Hinos</a>
     <a href="#treinos" data-p="treinos"><span class="ico">🧠</span>Treinos</a>
     <a href="#afinador" data-p="afinador"><span class="ico">🎻</span>Afinador</a>
     <a href="#progresso" data-p="progresso"><span class="ico">📈</span>Progresso</a>
   </nav>
+  <button class="instalar" id="instalar" hidden title="Instalar o app no aparelho">📲<span> Instalar</span></button>
   <a class="ofensiva" href="#progresso" title="Ofensiva e meta do dia">
     <span class="fogo" id="fogo">🔥 0</span>
     <svg class="meta-anel" viewBox="0 0 34 34" aria-hidden="true">
@@ -221,6 +231,28 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (estado.tocando) parar(); desligarAfinador(); pararRitmo(); }
   else { Object.assign(P, loja.ler('progresso', {})); verificarOfensiva(); atualizarTopo(); if (paginaAtual() === 'progresso') renderProgresso(); }
 });
+// ---------- App instalável (PWA) ----------
+let pedidoInstalar = null;
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const ehIphone = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $('instalar').hidden = false; });
+window.addEventListener('appinstalled', () => { $('instalar').hidden = true; pedidoInstalar = null; aviso('📲 App instalado!'); });
+if (ehIphone && !instalado()) $('instalar').hidden = false;
+function instalarApp() {
+  if (pedidoInstalar) { pedidoInstalar.prompt(); pedidoInstalar.userChoice.finally(() => { pedidoInstalar = null; }); return; }
+  $('modalConteudo').innerHTML = `
+    <img src="icones/icone.svg" alt="" width="72" height="72">
+    <h2>Instalar no celular</h2>
+    ${ehIphone ? `<p>No <b>Safari</b>, toque em <b>Compartilhar</b> (o quadrado com a seta para cima) e depois em <b>Adicionar à Tela de Início</b>.</p>`
+      : `<p>No <b>Chrome</b>, toque no menu <b>⋮</b> e depois em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).</p>`}
+    <p>O app abre em tela cheia, com ícone próprio, e os hinos que você já abriu funcionam até sem internet.</p>
+    <button id="fecharModal">Entendi</button>`;
+  $('modal').hidden = false;
+  $('fecharModal').onclick = () => { $('modal').hidden = true; };
+}
+$('instalar').addEventListener('click', instalarApp);
+
 verificarOfensiva();
 atualizarTopo();
 navegar();

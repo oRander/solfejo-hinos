@@ -9,7 +9,9 @@ body { margin: 0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; backgr
 
 /* ---------- Topo e navegação ---------- */
 .topo { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px; padding: 10px 24px; border-bottom: 1px solid var(--line); background: var(--card); }
-.marca { font-weight: 800; font-size: 1.1rem; white-space: nowrap; color: var(--ink); text-decoration: none; }
+.marca { font-weight: 800; font-size: 1.1rem; white-space: nowrap; color: var(--ink); text-decoration: none; display: flex; align-items: center; gap: 8px; }
+.marca img { border-radius: 7px; }
+.instalar { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-soft); padding: 6px 10px; font-weight: 700; font-size: .85rem; white-space: nowrap; }
 .nav { display: flex; gap: 4px; flex: 1; }
 .nav a { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: .95rem; }
 .nav a:hover { background: var(--bg); }
@@ -27,6 +29,7 @@ body { margin: 0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; backgr
   .nav a { flex-direction: column; gap: 0; padding: 4px 6px; font-size: .66rem; }
   .nav .ico { font-size: 1.25rem; }
   .meta-txt { display: none; }
+  .instalar { padding: 4px 7px; } .instalar span { display: none; }
 }
 
 .pagina { display: none; }
