@@ -20,6 +20,8 @@ Escolha o hino e o app mostra o desenho da mão animado no compasso e no andamen
 - Partitura passando sob uma régua, sincronizada com a mão. Inclui casas de 1ª e 2ª vez, mudanças de compasso e anacruse. É só clicar num compasso para começar dali
 - Animação da marcação para 2/4, 3/4, 4/4, 2/2, 3/2, 3/8, 6/8, 9/8, 12/8, 6/4 e 9/4
 - 6/8 e 6/4 marcados em 6 ou em 2 tempos, conforme o andamento
+- Botão para ouvir a introdução do hino (até o sinal *), com som de órgão, para reconhecer o hino e o ritmo
+- Opção de ouvir as notas durante o hino inteiro
 - Contagem de um compasso antes de começar
 - Metrônomo com tempo forte e subdivisões
 

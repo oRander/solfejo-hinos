@@ -34,7 +34,8 @@ function lerPartitura(texto) {
   }
 
   const brutas = [];
-  let linhas = 1;
+  let linhas = 1, fimIntro = null, marcaIntro = false;
+  const respiros = [];
   const pautas = [...score.children].filter(e => e.tagName === 'Staff');
   pautas.slice(0, 2).forEach((st, si) => {
     const chrom = transp[st.getAttribute('id')] || 0;
@@ -56,6 +57,9 @@ function lerPartitura(texto) {
             md.volta = { id: el.getAttribute('id'), rotulo, finais };
           } break;
           case 'endSpanner': if (si === 0) md.fim.push(el.getAttribute('id')); break;
+          // "*" marca o fim da introdução (na nota logo depois do sinal)
+          case 'StaffText': if (si === 0 && fimIntro === null && el.getElementsByTagName('text')[0]?.textContent.trim() === '*') marcaIntro = true; break;
+          case 'Breath': if (si === 0) respiros.push(cursor); break;
           case 'tick': cursor = Number(el.textContent); break;
           case 'BarLine':
             if (txtFilho(el, 'visible') === '0') md.barraInvisivel = true;
@@ -81,11 +85,13 @@ function lerPartitura(texto) {
             for (const n of el.children) {
               if (n.tagName !== 'Note') continue;
               const tpc = Number(txtFilho(n, 'tpc2') ?? txtFilho(n, 'tpc'));
-              ev.notas.push({ altura: Number(txtFilho(n, 'pitch')) - chrom, tpc, liga: !!filho(n, 'Tie') });
+              const som = Number(txtFilho(n, 'pitch'));
+              ev.notas.push({ altura: som - chrom, som, tpc, liga: !!filho(n, 'Tie') });
             }
             ev.notas.sort((a, b) => a.altura - b.altura);
             if (si === 0) for (const l of el.children) if (l.tagName === 'Lyrics') linhas = Math.max(linhas, Number(txtFilho(l, 'no') || 0) + 1);
             md.eventos[si].push(ev);
+            if (marcaIntro && el.tagName === 'Chord') { fimIntro = ev.tick + ev.dur; marcaIntro = false; }
             cursor += dur;
             break;
           }
@@ -148,7 +154,44 @@ function lerPartitura(texto) {
   const estrofes = Math.max(...seq.map(s => s.estrofe));
   posicoes(seq);
   const total = seq.length ? seq[seq.length - 1].inicio + medidas[seq[seq.length - 1].m].len : 0;
-  return { medidas, seq, total, estrofes };
+
+  // fim da introdução: até o "*"; sem ele, até a primeira respiração depois de 2 compassos (ou 4 compassos)
+  if (fimIntro === null) {
+    const minimo = (medidas[0]?.len || 0) + nominal(medidas[0]?.ts || [4, 4]);
+    fimIntro = respiros.find(r => r >= minimo) ?? Math.min(medidas.reduce((a, m) => a + m.len, 0), medidas[0].len + 3 * nominal(medidas[0].ts));
+  }
+  const sIntro = seq.find(s => { const M = medidas[s.m]; return fimIntro > M.inicio && fimIntro <= M.inicio + M.len; }) || seq[seq.length - 1];
+  const fimIntroExec = sIntro.inicio + (fimIntro - medidas[sIntro.m].inicio);
+
+  return { medidas, seq, total, estrofes, fimIntro: fimIntroExec, notas: notasExecucao(medidas, seq) };
+}
+
+// Notas na ordem de execução (som real), com as ligaduras de prolongamento somadas
+function notasExecucao(medidas, seq) {
+  const evs = [];
+  for (const s of seq) {
+    const M = medidas[s.m];
+    for (let si = 0; si < 2; si++) for (const ev of M.eventos[si]) {
+      if (ev.pausa || ev.tick >= M.inicio + M.len - 1) continue;
+      evs.push({ t: s.inicio + ev.tick - M.inicio, ev, chave: `${si}-${ev.voz}` });
+    }
+  }
+  evs.sort((a, b) => a.t - b.t);
+  const notas = [], pendente = {};
+  for (const { t, ev, chave } of evs) {
+    for (const n of ev.notas) {
+      const k = `${chave}-${n.som}`, ant = pendente[k];
+      if (ant && Math.abs(ant.t + ant.dur - t) < 2) {
+        ant.dur += ev.dur;
+        if (!n.liga) delete pendente[k];
+        continue;
+      }
+      const nota = { t, dur: ev.dur, som: n.som };
+      notas.push(nota);
+      if (n.liga) pendente[k] = nota; else delete pendente[k];
+    }
+  }
+  return notas;
 }
 
 // Ordem de execução com repetições e casas (1ª, 2ª... vez)

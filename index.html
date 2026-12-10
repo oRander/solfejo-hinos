@@ -31,9 +31,29 @@
   .num { min-width: 38px; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
   .tag { margin-left: auto; font-size: .78rem; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
   .empty { color: var(--muted); font-size: .9rem; padding: 14px 4px; }
-  .stage { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 20px; align-items: start; }
-  @media (max-width: 700px) { .stage { grid-template-columns: 1fr; } }
-  canvas { width: 100%; max-width: 360px; aspect-ratio: 1; display: block; margin: 0 auto; background: #fbfaf7; border-radius: 12px; border: 1px solid var(--line); }
+  .stage { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 8px; }
+  .beatrow { display: flex; gap: 14px; align-items: center; }
+  .extras { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 4px; }
+  .extras select { max-width: 260px; }
+  /* celular: mão e partitura na mesma tela */
+  @media (max-width: 700px) {
+    header { padding: 10px 14px; } header p { display: none; } header h1 { font-size: 1.05rem; }
+    .card { padding: 10px; }
+    .title { font-size: 1rem; } .sub { font-size: .8rem; margin-bottom: 4px; }
+    .stage { grid-template-columns: minmax(0, 52%) minmax(0, 1fr); gap: 8px; margin-top: 4px; }
+    .bigbeat { font-size: 2.2rem; }
+    .status { font-size: .75rem; }
+    .steps { margin: 6px 0; gap: 3px; }
+    .steps li { font-size: .72rem; padding: 2px 5px; }
+    .chips { margin: 4px 0; } .chips .sub { display: none; }
+    .chips button { padding: 2px 8px; font-size: .78rem; }
+    .score { margin-top: 8px; }
+    .controls { gap: 6px 10px; margin-top: 8px; }
+    .controls button { padding: 7px 10px; }
+    .controls input[type=range] { width: 120px; }
+    .controls label { font-size: .8rem; }
+  }
+  canvas { width: 100%; max-width: 340px; aspect-ratio: 1; display: block; margin: 0 auto; background: #fbfaf7; border-radius: 12px; border: 1px solid var(--line); }
   .bigbeat { font-size: 3rem; font-weight: 800; color: var(--accent); line-height: 1; font-variant-numeric: tabular-nums; }
   .status { font-size: .85rem; color: var(--hot); font-weight: 600; min-height: 1.2em; }
   .title { font-size: 1.15rem; font-weight: 700; margin-bottom: 2px; }
@@ -52,7 +72,7 @@
   .controls input[type=checkbox] { width: auto; }
   .controls select { width: auto; padding: 6px 8px; }
   .score { position: relative; height: 262px; margin-top: 16px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; cursor: pointer; }
-  .score-inner { position: absolute; left: 0; top: 0; will-change: transform; }
+  .score-inner { position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 0 0; }
   .regua { position: absolute; top: 0; bottom: 0; left: 35%; width: 3px; margin-left: -1px; background: rgba(192, 57, 43, .75); pointer-events: none; }
   .score-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: .95rem; padding: 20px; text-align: center; background: #fffdf8; }
   .score-msg[hidden] { display: none; }
@@ -86,23 +106,19 @@
 
   </section>
 
-  <section class="card">
+  <section class="card" id="painel">
+    <div class="title" id="hinoTitulo">Treino livre</div>
+    <div class="sub" id="hinoSub">Escolha um hino da lista ou um compasso abaixo.</div>
     <div class="stage">
       <canvas id="tela" width="520" height="520"></canvas>
       <div>
-        <div class="title" id="hinoTitulo">Treino livre</div>
-        <div class="sub" id="hinoSub">Escolha um hino da lista ou um compasso abaixo.</div>
-        <label for="compassoTreino">Treinar um compasso</label>
-        <select id="compassoTreino"></select>
-        <div class="chips" id="chipsCompasso"></div>
-        <div class="chips" id="chipsMarcacao"></div>
-        <div style="display:flex;gap:14px;align-items:center;margin-top:10px">
+        <div class="beatrow">
           <div class="bigbeat" id="bigbeat">–</div>
           <div class="status" id="status"></div>
         </div>
         <ul class="steps" id="passos"></ul>
-        <p class="hint" id="explica"></p>
-        <p class="hint">O desenho mostra a mão direita vista por quem está marcando. O <b>tempo 1</b> é sempre para baixo, e o <b>último tempo</b> é sempre para cima.</p>
+        <div class="chips" id="chipsCompasso"></div>
+        <div class="chips" id="chipsMarcacao"></div>
       </div>
     </div>
 
@@ -114,11 +130,20 @@
 
     <div class="controls">
       <button id="play">▶ Iniciar</button>
+      <button class="ghost" id="intro" disabled title="Toca a introdução do hino, até o sinal *">♪ Ouvir introdução</button>
       <button class="ghost" id="inicio" title="Voltar ao começo">⏮</button>
       <span>Andamento <b id="bpmTxt">70</b></span>
       <input type="range" id="bpmRange" min="20" max="200" value="70" aria-label="Andamento">
       <label><input type="checkbox" id="som" checked> Metrônomo</label>
       <label><input type="checkbox" id="contagem" checked> Contar 1 compasso antes</label>
+      <label><input type="checkbox" id="notas"> Tocar as notas</label>
+    </div>
+
+    <div class="extras">
+      <label for="compassoTreino">Treinar um compasso (sem hino)</label>
+      <select id="compassoTreino"></select>
+      <p class="hint" id="explica"></p>
+      <p class="hint">O desenho mostra a mão direita vista por quem está marcando. O <b>tempo 1</b> é sempre para baixo, e o <b>último tempo</b> é sempre para cima.</p>
     </div>
   </section>
 </main>
@@ -230,7 +255,7 @@ $('lista').addEventListener('click', e => {
   if (!el) return;
   const h = todos().find(x => x.key === el.dataset.key);
   selecionarHino(h);
-  if (matchMedia('(max-width: 860px)').matches) $('tela').scrollIntoView({ behavior: 'smooth' });
+  if (matchMedia('(max-width: 860px)').matches) $('painel').scrollIntoView({ behavior: 'smooth' });
 });
 $('fCompasso').addEventListener('change', renderLista);
 $('busca').addEventListener('input', renderLista);
@@ -240,7 +265,8 @@ $('busca').addEventListener('input', renderLista);
 // não muda quando o compasso muda no meio do hino ou quando se troca a marcação (em 2 / em 6).
 const estado = {
   hino: null, compasso: '4/4', marcacao: 'agrupada', tpm: 70 * 480,
-  tocando: false, tick: 0, tickBase: 0, t0: 0, ultimoPulso: null, part: null, fimContagem: 0,
+  tocando: false, tick: 0, tickBase: 0, t0: 0, ultimoPulso: null, part: null,
+  limite: null, proxNota: 0,   // limite: até onde tocar (introdução); proxNota: próxima nota a agendar
 };
 
 function bpmAtual() { return Math.round(estado.tpm / ticksMao(estado.compasso, estado.marcacao)); }
@@ -279,7 +305,7 @@ function trocarCompasso(compasso) {
 $('compassoTreino').addEventListener('change', e => {
   parar(true);
   const bpm = bpmAtual();
-  estado.hino = null; selecionado = null; estado.part = null;
+  estado.hino = null; selecionado = null; estado.part = null; $('intro').disabled = true;
   $('hinoTitulo').textContent = 'Treino livre';
   $('hinoSub').textContent = 'Escolha um hino da lista ou um compasso abaixo.';
   mostrarMsg('Escolha um hino do Hinário 5 para ver a partitura.');
@@ -357,6 +383,7 @@ function mostrarMsg(txt) {
 
 async function carregarPartitura(h) {
   estado.part = null;
+  $('intro').disabled = true;
   renderChips();
   if (typeof Vex === 'undefined') { mostrarMsg('Não foi possível carregar o desenho da partitura. Verifique a internet e recarregue a página.'); return; }
   const pedido = ++pedidoPartitura;
@@ -377,6 +404,7 @@ async function carregarPartitura(h) {
     desenharPartitura($('scoreInner'), part);
     estado.part = part;
     estado.tick = 0;
+    $('intro').disabled = false;
     if (part.estrofes > 1) $('hinoSub').textContent += ` · ${part.estrofes} estrofes`;
     renderChips();
   } catch (err) {
@@ -390,15 +418,23 @@ async function carregarPartitura(h) {
 $('score').addEventListener('click', e => {
   const part = estado.part; if (!part) return;
   const box = $('score').getBoundingClientRect();
-  const desloc = box.width * 0.35 - xDoTick(part, estado.tick);
-  const x = e.clientX - box.left - desloc;
+  const k = escalaPartitura();
+  const desloc = box.width * 0.35 - xDoTick(part, estado.tick) * k;
+  const x = (e.clientX - box.left - desloc) / k;
   const seg = part.seq.find(s => x >= s.x0 && x < s.x1);
   if (!seg) return;
   estado.tick = seg.inicio; estado.ultimoPulso = null;
+  silenciar(); acharProxNota();
   if (estado.tocando) rebase();
 });
 
 // ---------- Execução ----------
+const telaPequena = matchMedia('(max-width: 700px)');
+const escalaPartitura = () => telaPequena.matches ? 0.72 : 1;
+function ajustarAlturaPartitura() { $('score').style.height = Math.round(262 * escalaPartitura()) + 'px'; }
+telaPequena.addEventListener('change', ajustarAlturaPartitura);
+ajustarAlturaPartitura();
+
 // Situação da mão num instante: compasso, tempo atual e quanto já andou até o próximo
 function momento(tick) {
   const part = estado.part;
@@ -421,32 +457,89 @@ function momento(tick) {
   return { compasso: `${ts[0]}/${ts[1]}`, pos, chave };
 }
 
-$('play').addEventListener('click', () => estado.tocando ? parar() : tocar());
-$('inicio').addEventListener('click', () => { const t = estado.tocando; parar(true); if (t) tocar(); });
+$('play').addEventListener('click', () => estado.tocando && estado.limite === null ? parar() : (parar(), tocar()));
+$('inicio').addEventListener('click', () => { const t = estado.tocando && estado.limite === null; parar(true); if (t) tocar(); });
+$('intro').addEventListener('click', () => {
+  if (estado.limite !== null) { parar(true); return; }
+  if (!estado.part) return;
+  parar(true);
+  estado.limite = estado.part.fimIntro;
+  tocar(true);
+  $('intro').textContent = '■ Parar introdução';
+});
+$('notas').addEventListener('change', () => { if (!$('notas').checked && estado.limite === null) silenciar(); acharProxNota(); });
 
-function tocar() {
+function tocar(semContagem) {
   audio = audio || new (window.AudioContext || window.webkitAudioContext)();
   audio.resume();
   const part = estado.part;
   if (part && estado.tick >= part.total) estado.tick = 0;
-  if (part && estado.tick === 0 && $('contagem').checked && part.seq.length) {
+  if (part && !semContagem && estado.tick === 0 && $('contagem').checked && part.seq.length) {
     const s0 = part.seq[0];
     estado.tick = -(nominal(part.medidas[s0.m].ts) + s0.pos0);
   }
   estado.tocando = true; estado.ultimoPulso = null;
+  acharProxNota();
   rebase();
-  $('play').textContent = '❚❚ Pausar';
+  if (estado.limite === null) $('play').textContent = '❚❚ Pausar';
 }
 
-function parar(voltarAoInicio) {
+function parar(voltarAoInicio, manterSom) {
   estado.tocando = false;
+  if (estado.limite !== null) { estado.limite = null; voltarAoInicio = true; }
+  if (!manterSom) silenciar();
   if (voltarAoInicio || estado.tick < 0) estado.tick = 0;
   $('play').textContent = '▶ Iniciar';
+  $('intro').textContent = '♪ Ouvir introdução';
   $('bigbeat').textContent = '–'; $('status').textContent = '';
   document.querySelectorAll('#passos li').forEach(li => li.classList.remove('on'));
 }
 
-let audio = null;
+let audio = null, mestre = null;
+const nosAtivos = new Set();
+
+function acharProxNota() {
+  const ns = estado.part?.notas || [];
+  let i = 0;
+  while (i < ns.length && ns[i].t < estado.tick - 1) i++;
+  estado.proxNota = i;
+}
+function silenciar() {
+  for (const o of nosAtivos) { try { o.stop(); } catch {} }
+  nosAtivos.clear();
+}
+// som parecido com órgão: fundamental + alguns harmônicos, ataque e saída suaves
+function tocarNota(midi, quando, dur) {
+  if (!mestre) { mestre = audio.createGain(); mestre.gain.value = 0.8; mestre.connect(audio.destination); }
+  const f = 440 * 2 ** ((midi - 69) / 12), vol = 0.06;
+  const g = audio.createGain();
+  g.connect(mestre);
+  g.gain.setValueAtTime(0, quando);
+  g.gain.linearRampToValueAtTime(vol, quando + 0.02);
+  g.gain.setValueAtTime(vol, quando + Math.max(0.03, dur - 0.05));
+  g.gain.linearRampToValueAtTime(0, quando + dur + 0.1);
+  for (const [h, a] of [[1, 1], [2, 0.4], [3, 0.15], [4, 0.1]]) {
+    const o = audio.createOscillator(), ga = audio.createGain();
+    o.frequency.value = f * h; ga.gain.value = a;
+    o.connect(ga).connect(g);
+    o.start(quando); o.stop(quando + dur + 0.15);
+    nosAtivos.add(o); o.onended = () => nosAtivos.delete(o);
+  }
+}
+
+function agendarNotas() {
+  const part = estado.part;
+  if (!part || !audio || !(estado.limite !== null || $('notas').checked)) return;
+  const seg = 60 / estado.tpm, ns = part.notas, adiante = 0.3 / seg;
+  while (estado.proxNota < ns.length && ns[estado.proxNota].t < estado.tick + adiante) {
+    const n = ns[estado.proxNota++];
+    if (n.t < estado.tick - 2 || (estado.limite !== null && n.t >= estado.limite)) continue;
+    let dur = n.dur;
+    if (estado.limite !== null) dur = Math.min(dur, estado.limite - n.t) * (n.t + n.dur >= estado.limite ? 1.6 : 1);
+    tocarNota(n.som, audio.currentTime + Math.max(0, n.t - estado.tick) * seg, dur * seg * 0.97);
+  }
+}
+
 function clique(tipo) {
   if (!$('som').checked || !audio) return;
   const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
@@ -467,7 +560,9 @@ function quadro(agora) {
   const part = estado.part;
   if (estado.tocando) {
     estado.tick = estado.tickBase + (agora - estado.t0) * estado.tpm / 60000;
-    if (part && estado.tick >= part.total) { estado.tick = part.total; parar(); }
+    if (estado.limite !== null && estado.tick >= estado.limite) parar(true, true);
+    else if (part && estado.tick >= part.total) { estado.tick = part.total; parar(); }
+    else agendarNotas();
   }
   const mo = momento(estado.tick);
   if (part && mo.compasso !== estado.compasso && COMPASSOS[mo.compasso]) trocarCompasso(mo.compasso);
@@ -486,7 +581,7 @@ function quadro(agora) {
       estado.ultimoPulso = pulso;
       clique(sub % c.sub !== 0 ? 'sub' : tempo === 0 ? 'forte' : 'tempo');
       $('bigbeat').textContent = tempo + 1;
-      $('status').textContent = estado.tick < 0 ? 'Prepare-se…'
+      $('status').textContent = estado.limite !== null ? 'Introdução' : estado.tick < 0 ? 'Prepare-se…'
         : part && part.estrofes > 1 ? `Estrofe ${segmentoDoTick(part, estado.tick).estrofe} de ${part.estrofes}` : '';
       document.querySelectorAll('#passos li').forEach(li => li.classList.toggle('on', Number(li.dataset.i) === tempo));
     }
@@ -495,7 +590,8 @@ function quadro(agora) {
   // partitura passando sob a régua
   if (part) {
     const box = $('score').clientWidth;
-    $('scoreInner').style.transform = `translateX(${Math.round(box * 0.35 - xDoTick(part, estado.tick))}px)`;
+    const k = escalaPartitura();
+    $('scoreInner').style.transform = `translateX(${Math.round(box * 0.35 - xDoTick(part, estado.tick) * k)}px) scale(${k})`;
   }
 
   // desenho da mão
