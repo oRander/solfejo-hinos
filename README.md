@@ -34,7 +34,7 @@ Site de estudo musical para quem está aprendendo música na CCB: marcação de 
 - **Leitura de notas** na clave de sol e de fá, com e sem linhas suplementares
 - **Figuras e compassos:** nomes e valores das figuras e pausas, pontos de aumento, tempos do compasso, simples e composto, direção da mão
 - **Intervalos** de ouvido, em três níveis
-- **Ritmo:** toque no tempo certo (na tela ou na barra de espaço) e veja se adiantou ou atrasou
+- **Ritmo** em 2/4, 3/4, 4/4, 2/2, 3/2, 6/8, 9/8 e 12/8: toque no tempo certo (na tela ou na barra de espaço) e veja se adiantou ou atrasou
 
 ### 🎻 Afinador
 - Usa o microfone e mostra a nota, a frequência e quanto está acima ou abaixo

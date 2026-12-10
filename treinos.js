@@ -21,7 +21,8 @@ function desenharPauta(el, itens, op = {}) {
     return n;
   });
   const voz = new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(VF.Voice.Mode.SOFT).addTickables(notas);
-  const feixes = op.feixes ? VF.Beam.generateBeams(notas) : [];
+  const grupos = op.time && op.time.endsWith('/8') ? { groups: [new VF.Fraction(3, 8)] } : {};
+  const feixes = op.feixes ? VF.Beam.generateBeams(notas, grupos) : [];
   new VF.Formatter().joinVoices([voz]).format([voz], stave.getNoteEndX() - stave.getNoteStartX() - 10);
   voz.draw(ctx, stave);
   feixes.forEach(b => b.setContext(ctx).draw());
@@ -214,26 +215,54 @@ $('qOpcoes').addEventListener('click', e => {
 });
 
 // ---------- Ritmo ----------
-// blocos de 1 ou 2 tempos (em semínimas), com as figuras que o formam
-const BLOCOS = [
-  [{ d: 'q', b: 1 }], [{ d: 'h', b: 2 }],                                       // fácil
-  [{ d: '8', b: 0.5 }, { d: '8', b: 0.5 }], [{ d: 'qr', b: 1, p: true }],        // médio
-  [{ d: 'q', b: 1.5, dots: 1 }, { d: '8', b: 0.5 }], [{ d: '8r', b: 0.5, p: true }, { d: '8', b: 0.5 }], // difícil
+// Blocos de figuras que ocupam tempos inteiros, em semicolcheias (s), por nível: [fácil, médio, difícil].
+// Simples escritos para o denominador 4 (no /2 tudo dobra); compostos com o tempo = semínima pontuada.
+const nota = (d, s, extra = {}) => ({ d, s, ...extra });
+const BLOCOS_SIMPLES = [
+  [[nota('q', 4)], [nota('h', 8)], [nota('h', 12, { dots: 1 })]],
+  [[nota('8', 2), nota('8', 2)], [nota('qr', 4, { p: true })]],
+  [[nota('q', 6, { dots: 1 }), nota('8', 2)], [nota('8r', 2, { p: true }), nota('8', 2)]],
 ];
+const BLOCOS_COMPOSTOS = [
+  [[nota('q', 6, { dots: 1 })], [nota('q', 4), nota('8', 2)], [nota('h', 12, { dots: 1 })]],
+  [[nota('8', 2), nota('8', 2), nota('8', 2)], [nota('qr', 6, { p: true, dots: 1 })]],
+  [[nota('8', 3, { dots: 1 }), nota('16', 1), nota('8', 2)], [nota('8r', 2, { p: true }), nota('8', 2), nota('8', 2)]],
+];
+const DOBRO = { q: 'h', h: 'w', '8': 'q', '16': '8', qr: 'hr', '8r': 'qr' };
+const COMPASSOS_RITMO = ['2/4', '3/4', '4/4', '2/2', '3/2', '6/8', '9/8', '12/8'];
+
+// como se conta cada compasso: quantos tempos e quantas semicolcheias por tempo
+function infoCompasso(c) {
+  const [n, d] = c.split('/').map(Number);
+  if (d === 8) return { tempos: n / 3, porTempo: 6, composto: true };
+  return { tempos: n, porTempo: d === 2 ? 8 : 4, composto: false };
+}
+$('rCompasso').innerHTML = COMPASSOS_RITMO.map(c => `<option>${c}</option>`).join('');
+$('rCompasso').value = loja.ler('ritmo-compasso', '4/4');
+$('rCompasso').addEventListener('change', () => { loja.gravar('ritmo-compasso', $('rCompasso').value); pararRitmo(); novoRitmo(); });
 const ritmo = { figuras: [], bpm: 70, fim: 0, toques: [], esperados: [], timer: null, ouvindo: false, vf: [], anim: 0 };
 const MSG_INICIAL = 'Aperte <b>🔊 Ouvir</b> para escutar o ritmo, ou <b>▶ Começar</b> para tocar.';
 
 function novoRitmo() {
-  const usar = BLOCOS.slice(0, [2, 4, 6][quiz.nivel]);
-  let figs;
+  const c = $('rCompasso').value, info = infoCompasso(c);
+  const dobra = info.porTempo === 8;
+  const usar = (info.composto ? BLOCOS_COMPOSTOS : BLOCOS_SIMPLES).slice(0, quiz.nivel + 1).flat()
+    .map(bl => bl.map(f => dobra ? { ...f, d: DOBRO[f.d], s: f.s * 2 } : f));
+  const total = info.tempos * info.porTempo, minimo = Math.min(3, info.tempos);
+  let figs, tentativas = 0;
   do {
-    figs = []; let b = 0;
-    while (b < 4) {
-      const bloco = sorteio(usar.filter(x => x.reduce((s, f) => s + f.b, 0) <= 4 - b));
-      figs.push(...bloco); b += bloco.reduce((s, f) => s + f.b, 0);
+    figs = []; let s = 0;
+    while (s < total) {
+      const bloco = sorteio(usar.filter(x => x.reduce((a, f) => a + f.s, 0) <= total - s));
+      figs.push(...bloco); s += bloco.reduce((a, f) => a + f.s, 0);
     }
-  } while (figs.filter(f => !f.p).length < 3 || figs[0].p && quiz.nivel < 2);
-  ritmo.figuras = figs;
+  } while (tentativas++ < 200 && (figs.filter(f => !f.p).length < minimo || figs[0].p && quiz.nivel < 2));
+  figs.forEach(f => { f.b = f.s / info.porTempo; });   // duração em tempos (o que a contagem marca)
+  Object.assign(ritmo, { figuras: figs, compasso: c, tempos: info.tempos, composto: info.composto });
+  $('rTempos').innerHTML = Array.from({ length: info.tempos }, (_, i) => `<span>${i + 1}</span>`).join('');
+  $('rDica').textContent = info.composto
+    ? `${c} é composto: conta-se em ${info.tempos}, e cada tempo vale uma semínima pontuada (3 colcheias). Na contagem, os cliques fracos marcam as colcheias.`
+    : `${c}: conta-se em ${info.tempos}, e cada tempo vale uma ${info.porTempo === 8 ? 'mínima' : 'semínima'}.`;
   desenharRitmo();
   $('rResultado').innerHTML = '';
   $('rFeedback').textContent = '';
@@ -241,22 +270,26 @@ function novoRitmo() {
   $('rFeedback').className = 'feedback';
 }
 function desenharRitmo() {
-  ritmo.vf = desenharPauta($('rDesenho'), ritmo.figuras.map(f => ({ keys: ['b/4'], duration: f.d, dots: f.dots })), { time: '4/4', largura: 300, feixes: true });
+  ritmo.vf = desenharPauta($('rDesenho'), ritmo.figuras.map(f => ({ keys: ['b/4'], duration: f.d, dots: f.dots })), { time: ritmo.compasso, largura: 300, feixes: true });
 }
 
 function iniciarRitmo(soOuvir) {
   pararRitmo();
   const a = obterAudio();
   ritmo.bpm = Number($('rBpm').value);
-  const tb = 60 / ritmo.bpm, t0 = a.currentTime + 0.2, tm = t0 + 4 * tb;
-  for (let i = 0; i < 4; i++) somClique(i === 0 ? 'forte' : 'tempo', t0 + i * tb);
-  for (let i = 0; i < 4; i++) somClique('sub', tm + i * tb);
+  const nt = ritmo.tempos;
+  const tb = 60 / ritmo.bpm, t0 = a.currentTime + 0.2, tm = t0 + nt * tb;
+  for (let i = 0; i < nt; i++) {
+    somClique(i === 0 ? 'forte' : 'tempo', t0 + i * tb);
+    if (ritmo.composto) { somClique('sub', t0 + (i + 1 / 3) * tb); somClique('sub', t0 + (i + 2 / 3) * tb); }
+  }
+  for (let i = 0; i < nt; i++) somClique('sub', tm + i * tb);
   let b = 0; ritmo.esperados = [];
   for (const f of ritmo.figuras) {
     if (!f.p) { ritmo.esperados.push(tm + b * tb); if (soOuvir) somClique('bloco', tm + b * tb); }
     b += f.b;
   }
-  Object.assign(ritmo, { toques: [], ouvindo: !soOuvir, fim: tm + 4 * tb + 0.35, t0, tm, tb, soOuvir });
+  Object.assign(ritmo, { toques: [], ouvindo: !soOuvir, fim: tm + nt * tb + 0.35, t0, tm, tb, soOuvir });
   $('rResultado').innerHTML = '';
   $('rFeedback').textContent = ''; $('rFeedback').className = 'feedback';
   ritmo.timer = setTimeout(() => {
@@ -287,9 +320,9 @@ function animarRitmo() {
   if (agora < tm) {
     const n = Math.floor((agora - t0) / tb);
     acenderNota(-1);
-    return mostrarContagem('conta', ritmo.soOuvir ? `Contagem: ${n + 1}… (ainda não toca)` : n < 3 ? `Contagem: ${n + 1}… espere` : '4… prepare!', n);
+    return mostrarContagem('conta', ritmo.soOuvir ? `Contagem: ${n + 1}… (ainda não toca)` : n < ritmo.tempos - 1 ? `Contagem: ${n + 1}… espere` : `${n + 1}… prepare!`, n);
   }
-  const pos = (agora - tm) / tb, n = Math.min(3, Math.floor(pos));
+  const pos = (agora - tm) / tb, n = Math.min(ritmo.tempos - 1, Math.floor(pos));
   let b = 0, idx = -1;
   ritmo.figuras.forEach((f, i) => { if (pos >= b && pos < b + f.b) idx = i; b += f.b; });
   acenderNota(idx);
