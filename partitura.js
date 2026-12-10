@@ -118,6 +118,23 @@ function lerPartitura(texto) {
     }
   }
 
+  // vozes do coral em cada nota: 0 soprano e 1 contralto (pauta de cima), 2 tenor e 3 baixo (pauta de baixo).
+  // Com duas vozes escritas na pauta, a de cima é a voz 1ª da pauta; num acorde, a nota de cima é a voz mais aguda.
+  // Uma nota sozinha (uníssono) vale para as duas vozes da pauta.
+  for (const M of medidas) for (let si = 0; si < 2; si++) {
+    const evs = M.eventos[si];
+    const vozes = [...new Set(evs.filter(e => !e.pausa).map(e => e.voz))].sort();
+    for (const ev of evs) {
+      if (ev.pausa) continue;
+      const k = ev.notas.length;
+      ev.notas.forEach((n, i) => {
+        if (vozes.length > 1) n.partes = [si * 2 + (ev.voz === vozes[0] ? 0 : 1)];
+        else if (k > 1) n.partes = [i === 0 ? si * 2 + 1 : si * 2];
+        else n.partes = [si * 2, si * 2 + 1];
+      });
+    }
+  }
+
   // casas (voltas): da medida onde começa até a anterior à que tem o endSpanner
   medidas.forEach((m, i) => {
     if (!m.volta || m.volta.inicioEm !== undefined) return;
@@ -186,7 +203,7 @@ function notasExecucao(medidas, seq) {
         if (!n.liga) delete pendente[k];
         continue;
       }
-      const nota = { t, dur: ev.dur, som: n.som };
+      const nota = { t, dur: ev.dur, som: n.som, partes: n.partes };
       notas.push(nota);
       if (n.liga) pendente[k] = nota; else delete pendente[k];
     }
@@ -233,8 +250,11 @@ function decompor(ticks) {
   return out;
 }
 
-function desenharPartitura(el, part) {
+// op.voz: voz do coral em destaque (0–3; as outras ficam cinza); op.nomes: escreve o nome das notas dessa voz
+function desenharPartitura(el, part, op = {}) {
   const VF = Vex.Flow;
+  const destaque = op.voz ?? null, alvoNome = destaque ?? 0;
+  const CINZA = { fillStyle: '#c3c8d1', strokeStyle: '#c3c8d1' };
   el.innerHTML = '';
   const renderer = new VF.Renderer(el, VF.Renderer.Backends.SVG);
   const ctx = renderer.getContext();
@@ -285,6 +305,23 @@ function desenharPartitura(el, part) {
             const opts = { keys: ev.notas.map(nomeNota), duration: VFDUR[ev.tipo], dots: ev.pontos, clef: clave };
             if (multiplas) opts.stem_direction = v === 0 ? 1 : -1; else opts.auto_stem = true;
             nota = new VF.StaveNote(opts);
+            if (destaque !== null) {
+              const dentro = ev.notas.map(n => n.partes.includes(destaque));
+              if (!dentro.some(Boolean)) nota.setStyle(CINZA);
+              else dentro.forEach((d, i) => { if (!d) nota.setKeyStyle(i, CINZA); });
+            }
+            if (op.nomes) {
+              const idxs = ev.notas.map((n, i) => n.partes.includes(alvoNome) ? i : -1).filter(i => i >= 0);
+              const idx = alvoNome % 2 === 0 ? idxs[idxs.length - 1] : idxs[0];
+              if (idx !== undefined) {
+                const n = ev.notas[idx];
+                const ant = (porVoz[`${si}-${v}`] || []).at(-1);
+                const continuacao = ant && Math.abs(ant.ev.tick + ant.ev.dur - ev.tick) < 2 && ant.ev.notas.some(m => m.liga && m.altura === n.altura);
+                if (!continuacao) nota.addModifier(new VF.Annotation(nomePorTpc(n.tpc)).setFont('Arial', 11, 'bold')
+                  .setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM)
+                  .setStyle({ fillStyle: '#2f5d8a', strokeStyle: '#2f5d8a' }), 0);
+              }
+            }
           }
           for (let d = 0; d < ev.pontos; d++) VF.Dot.buildAndAttach([nota], { all: true });
           if (ev.fermata) {

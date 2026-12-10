@@ -1,0 +1,306 @@
+// Aba Treinos: leitura de notas, figuras e compassos, intervalos (ouvido) e ritmo.
+
+// ---------- Desenho de pequenas pautas ----------
+// itens: [{ keys, duration, dots }]; op: { clef, time, largura }
+function desenharPauta(el, itens, op = {}) {
+  const VF = Vex.Flow;
+  el.innerHTML = '';
+  const largura = op.largura || 240;
+  const r = new VF.Renderer(el, VF.Renderer.Backends.SVG);
+  r.resize(largura + 20, 150);
+  const ctx = r.getContext();
+  ctx.scale(1.25, 1.25);
+  const stave = new VF.Stave(5, 8, largura / 1.25);
+  if (op.clef) stave.addClef(op.clef);
+  if (op.time) stave.addTimeSignature(op.time);
+  stave.setContext(ctx).draw();
+  if (!itens.length) return [];
+  const notas = itens.map(i => {
+    const n = new VF.StaveNote({ keys: i.keys, duration: i.duration, dots: i.dots || 0, clef: op.clef || 'treble', auto_stem: true });
+    for (let d = 0; d < (i.dots || 0); d++) VF.Dot.buildAndAttach([n], { all: true });
+    return n;
+  });
+  const voz = new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(VF.Voice.Mode.SOFT).addTickables(notas);
+  const feixes = op.feixes ? VF.Beam.generateBeams(notas) : [];
+  new VF.Formatter().joinVoices([voz]).format([voz], stave.getNoteEndX() - stave.getNoteStartX() - 10);
+  voz.draw(ctx, stave);
+  feixes.forEach(b => b.setContext(ctx).draw());
+  return notas;
+}
+
+const SEMITOM = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 };
+const midiDaTecla = k => { const [l, o] = k.split('/'); return SEMITOM[l[0]] + (Number(o) + 1) * 12; };
+const nomeDaTecla = k => LETRA_PT[k[0].toUpperCase()];
+function faixa(de, ate) {
+  const ordem = 'cdefgab', out = [];
+  let [l, o] = de.split('/'); o = Number(o);
+  let i = ordem.indexOf(l);
+  while (true) {
+    const k = `${ordem[i]}/${o}`; out.push(k);
+    if (k === ate) return out;
+    i++; if (i === 7) { i = 0; o++; }
+  }
+}
+
+// ---------- Geradores de perguntas ----------
+const FIGURAS = [
+  { n: 'Semibreve', d: 'w', v: 4 }, { n: 'Mínima', d: 'h', v: 2 }, { n: 'Semínima', d: 'q', v: 1 },
+  { n: 'Colcheia', d: '8', v: 0.5 }, { n: 'Semicolcheia', d: '16', v: 0.25 }, { n: 'Fusa', d: '32', v: 0.125 },
+];
+const fmt = v => String(v).replace('.', ',');
+function opcoesCom(certa, todas, n = 4) {
+  return embaralhar([certa, ...embaralhar(todas.filter(x => x !== certa)).slice(0, n - 1)]);
+}
+
+const TREINOS = {
+  notas: {
+    titulo: '🎼 Leitura de notas', desc: 'Veja a nota na pauta e diga o nome dela.',
+    niveis: ['Clave de sol · na pauta', 'Clave de sol · com linhas suplementares', 'Clave de fá · na pauta', 'Clave de fá · com linhas suplementares', 'Misturado'],
+    gerar(nivel) {
+      const pools = [
+        ['treble', faixa('d/4', 'g/5')], ['treble', faixa('g/3', 'd/6')],
+        ['bass', faixa('f/2', 'b/3')], ['bass', faixa('b/1', 'f/4')],
+      ];
+      const [clef, notas] = nivel === 4 ? sorteio([pools[1], pools[3]]) : pools[nivel];
+      let k; do { k = sorteio(notas); } while (k === this.ultima && notas.length > 1);
+      this.ultima = k;
+      return {
+        texto: 'Qual é esta nota?',
+        desenhar: el => desenharPauta(el, [{ keys: [k], duration: 'w' }], { clef, largura: 200 }),
+        opcoes: ['dó', 'ré', 'mi', 'fá', 'sol', 'lá', 'si'], fixas: true,
+        certa: nomeDaTecla(k),
+        aoResponder: () => tocarNota(midiDaTecla(k), null, 0.9, 0.08),
+      };
+    },
+  },
+
+  teoria: {
+    titulo: '📚 Figuras e compassos', desc: 'Nomes e valores das figuras, pausas, compassos e marcação.',
+    niveis: ['Figuras e pausas', 'Compassos e marcação', 'Tudo misturado'],
+    gerar(nivel) {
+      const figuras = [
+        () => { const f = sorteio(FIGURAS); return { texto: 'Qual é o nome desta figura?', pauta: [{ keys: ['b/4'], duration: f.d }], certa: f.n, opcoes: opcoesCom(f.n, FIGURAS.map(x => x.n)) }; },
+        () => { const f = sorteio(FIGURAS.slice(0, 5)); const nome = 'Pausa de ' + f.n.toLowerCase();
+          return { texto: 'Qual é esta pausa?', pauta: [{ keys: ['b/4'], duration: f.d + 'r' }], certa: nome, opcoes: opcoesCom(nome, FIGURAS.slice(0, 5).map(x => 'Pausa de ' + x.n.toLowerCase())) }; },
+        () => { const i = Math.floor(Math.random() * 4), j = i + 1 + Math.floor(Math.random() * Math.min(3, 5 - i));
+          const r = 2 ** (j - i);
+          return { texto: `Quantas ${FIGURAS[j].n.toLowerCase()}s cabem em uma ${FIGURAS[i].n.toLowerCase()}?`, certa: String(r), opcoes: opcoesCom(String(r), ['2', '4', '8', '16', '32']) }; },
+        () => { const f = sorteio(FIGURAS.slice(0, 4)); const v = fmt(f.v * 1.5);
+          return { texto: `Se a semínima vale 1 tempo, quanto vale uma ${f.n.toLowerCase()} pontuada?`, pauta: [{ keys: ['b/4'], duration: f.d, dots: 1 }],
+            certa: v, opcoes: opcoesCom(v, ['6', '3', '1,5', '0,75', '2', '4']) }; },
+      ];
+      const compassos = [
+        () => { const c = sorteio(['2/4', '3/4', '4/4', '2/2', '3/2', '3/8']); const n = c.split('/')[0];
+          return { texto: `Quantos tempos tem o compasso ${c}?`, pauta: [], time: c, certa: n, opcoes: ['2', '3', '4', '6'], fixas: true }; },
+        () => { const c = sorteio(['2/4', '3/4', '4/4', '2/2', '3/2', '3/8']); const u = { 4: 'Semínima', 2: 'Mínima', 8: 'Colcheia' }[c.split('/')[1]];
+          return { texto: `No compasso ${c}, qual figura vale 1 tempo?`, pauta: [], time: c, certa: u, opcoes: ['Semibreve', 'Mínima', 'Semínima', 'Colcheia'], fixas: true }; },
+        () => { const c = sorteio(Object.keys(COMPASSOS));
+          return { texto: `O compasso ${c} é simples ou composto?`, pauta: [], time: c, certa: composto(c) ? 'Composto' : 'Simples', opcoes: ['Simples', 'Composto'], fixas: true }; },
+        () => { const c = sorteio(['2/4', '3/4', '4/4']); const pad = PADROES[COMPASSOS[c].pad]; const t = Math.floor(Math.random() * pad.dir.length);
+          const mapa = { baixo: '↓ Para baixo', dentro: '← Para dentro', fora: '→ Para fora', cima: '↑ Para cima' };
+          const certa = mapa[pad.dir[t].split(' ')[1]];
+          return { texto: `No compasso ${c}, para onde vai a mão no tempo ${t + 1}?`, pauta: [], time: c, certa, opcoes: Object.values(mapa), fixas: true }; },
+        () => { const c = sorteio(['2/4', '3/4', '4/4', '6/8']);
+          return { texto: `No compasso ${c}, qual é o tempo forte?`, pauta: [], time: c, certa: 'Tempo 1', opcoes: ['Tempo 1', 'Tempo 2', 'Último tempo'], fixas: true }; },
+      ];
+      const grupo = nivel === 0 ? figuras : nivel === 1 ? compassos : sorteio([figuras, compassos]);
+      const q = sorteio(grupo)();
+      if (q.pauta) { const p = q.pauta, time = q.time; q.desenhar = el => desenharPauta(el, p, { time, largura: time && !p.length ? 120 : 180 }); }
+      return q;
+    },
+  },
+
+  intervalos: {
+    titulo: '👂 Intervalos', desc: 'Ouça duas notas e diga a distância entre elas.',
+    niveis: ['Fácil · 2ª, 3ª, 4ª, 5ª e 8ª maiores/justas', 'Médio · com as menores', 'Difícil · todos'],
+    gerar(nivel) {
+      const TODOS = [[1, '2ª menor'], [2, '2ª maior'], [3, '3ª menor'], [4, '3ª maior'], [5, '4ª justa'], [6, 'Trítono'],
+        [7, '5ª justa'], [8, '6ª menor'], [9, '6ª maior'], [10, '7ª menor'], [11, '7ª maior'], [12, '8ª justa']];
+      const usar = [[2, 4, 5, 7, 12], [1, 2, 3, 4, 5, 7, 8, 9, 12], TODOS.map(x => x[0])][nivel];
+      const lista = TODOS.filter(x => usar.includes(x[0]));
+      const [st, nome] = sorteio(lista);
+      const raiz = 55 + Math.floor(Math.random() * 12);
+      const tocar = () => {
+        const t = obterAudio().currentTime + 0.05;
+        tocarNota(raiz, t, 0.7, 0.08); tocarNota(raiz + st, t + 0.8, 0.7, 0.08);
+        tocarNota(raiz, t + 1.7, 0.9, 0.06); tocarNota(raiz + st, t + 1.7, 0.9, 0.06);
+      };
+      const nm = m => NOTAS_CROMATICAS[m % 12];
+      return {
+        texto: 'Que intervalo é este?', tocar, opcoes: lista.map(x => x[1]), fixas: true, certa: nome,
+        explicar: `${nm(raiz)} → ${nm(raiz + st)} (${st} ${st === 1 ? 'semitom' : 'semitons'})`,
+      };
+    },
+  },
+
+  ritmo: {
+    titulo: '🥁 Ritmo', desc: 'Toque no tempo certo cada nota do ritmo.',
+    niveis: ['Fácil · semínimas e mínimas', 'Médio · com colcheias e pausas', 'Difícil · com pontuadas'],
+  },
+};
+
+// ---------- Menu ----------
+$('menuTreinos').innerHTML = Object.entries(TREINOS).map(([k, t]) => {
+  const [ico, ...nome] = t.titulo.split(' ');
+  return `<a class="cartao" href="#treinos/${k}"><span class="ico">${ico}</span><span><b>${nome.join(' ')}</b><small>${t.desc}</small></span></a>`;
+}).join('');
+
+const quiz = { tipo: null, nivel: 0, certas: 0, total: 0, seq: 0, q: null };
+
+function abrirTreino(tipo) {
+  pararRitmo();
+  if (!TREINOS[tipo]) { $('menuTreinos').hidden = false; $('treinoArea').hidden = true; return; }
+  const T = TREINOS[tipo];
+  Object.assign(quiz, { tipo, certas: 0, total: 0, seq: 0, nivel: loja.ler('nivel-' + tipo, 0) });
+  $('menuTreinos').hidden = true; $('treinoArea').hidden = false;
+  $('treinoTitulo').textContent = T.titulo;
+  $('treinoNivel').innerHTML = T.niveis.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+  $('treinoNivel').value = quiz.nivel;
+  $('quiz').hidden = tipo === 'ritmo'; $('ritmo').hidden = tipo !== 'ritmo';
+  atualizarPlacar();
+  if (tipo === 'ritmo') novoRitmo(); else novaPergunta();
+}
+$('treinoNivel').addEventListener('change', () => {
+  quiz.nivel = Number($('treinoNivel').value);
+  loja.gravar('nivel-' + quiz.tipo, quiz.nivel);
+  quiz.seq = 0; atualizarPlacar();
+  if (quiz.tipo === 'ritmo') novoRitmo(); else novaPergunta();
+});
+
+function atualizarPlacar() {
+  $('qCertas').textContent = quiz.certas; $('qTotal').textContent = quiz.total; $('qSeq').textContent = quiz.seq;
+}
+
+// ---------- Perguntas de múltipla escolha ----------
+function novaPergunta() {
+  const q = TREINOS[quiz.tipo].gerar(quiz.nivel);
+  quiz.q = q;
+  $('qPergunta').textContent = q.texto;
+  $('qDesenho').hidden = !q.desenhar;
+  if (q.desenhar) q.desenhar($('qDesenho'));
+  $('qOpcoes').innerHTML = q.opcoes.map(o => `<button data-o="${esc(o)}">${esc(o)}</button>`).join('');
+  $('qFeedback').textContent = ''; $('qFeedback').className = 'feedback';
+  $('qAcoes').innerHTML = q.tocar ? '<button class="ghost" id="ouvirDeNovo">🔊 Ouvir de novo</button>' : '';
+  if (q.tocar) { $('ouvirDeNovo').onclick = q.tocar; q.tocar(); }
+}
+
+$('qOpcoes').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const q = quiz.q, acertou = b.dataset.o === q.certa;
+  $('qOpcoes').querySelectorAll('button').forEach(x => {
+    x.disabled = true;
+    if (x.dataset.o === q.certa) x.classList.add('certa');
+  });
+  if (!acertou) b.classList.add('errada');
+  quiz.total++;
+  registrarTreino(quiz.tipo, acertou);
+  q.aoResponder?.(acertou);
+  const extra = q.explicar ? ` · ${q.explicar}` : '';
+  if (acertou) {
+    quiz.certas++; quiz.seq++;
+    $('qFeedback').textContent = (quiz.seq >= 5 && quiz.seq % 5 === 0 ? `🔥 ${quiz.seq} seguidas! ` : 'Certo! ') + extra.replace(' · ', '');
+    $('qFeedback').className = 'feedback ok';
+    ganharXP(quiz.seq % 5 === 0 ? 3 : 1);
+    setTimeout(() => { if (quiz.q === q) novaPergunta(); }, q.tocar ? 1600 : 1000);
+  } else {
+    quiz.seq = 0;
+    $('qFeedback').textContent = `A resposta certa é: ${q.certa}${extra}`;
+    $('qFeedback').className = 'feedback erro';
+    $('qAcoes').innerHTML = (q.tocar ? '<button class="ghost" id="ouvirDeNovo">🔊 Ouvir de novo</button>' : '') + '<button id="continuar">Continuar</button>';
+    if (q.tocar) $('ouvirDeNovo').onclick = q.tocar;
+    $('continuar').onclick = novaPergunta;
+  }
+  atualizarPlacar();
+});
+
+// ---------- Ritmo ----------
+// blocos de 1 ou 2 tempos (em semínimas), com as figuras que o formam
+const BLOCOS = [
+  [{ d: 'q', b: 1 }], [{ d: 'h', b: 2 }],                                       // fácil
+  [{ d: '8', b: 0.5 }, { d: '8', b: 0.5 }], [{ d: 'qr', b: 1, p: true }],        // médio
+  [{ d: 'q', b: 1.5, dots: 1 }, { d: '8', b: 0.5 }], [{ d: '8r', b: 0.5, p: true }, { d: '8', b: 0.5 }], // difícil
+];
+const ritmo = { figuras: [], bpm: 70, fim: 0, toques: [], esperados: [], timer: null, ouvindo: false };
+
+function novoRitmo() {
+  const usar = BLOCOS.slice(0, [2, 4, 6][quiz.nivel]);
+  let figs;
+  do {
+    figs = []; let b = 0;
+    while (b < 4) {
+      const bloco = sorteio(usar.filter(x => x.reduce((s, f) => s + f.b, 0) <= 4 - b));
+      figs.push(...bloco); b += bloco.reduce((s, f) => s + f.b, 0);
+    }
+  } while (figs.filter(f => !f.p).length < 3 || figs[0].p && quiz.nivel < 2);
+  ritmo.figuras = figs;
+  desenharRitmo();
+  $('rResultado').innerHTML = '';
+  $('rFeedback').textContent = 'Aperte "Começar": conte 4 batidas e toque no botão grande a cada nota.';
+  $('rFeedback').className = 'feedback';
+}
+function desenharRitmo() {
+  desenharPauta($('rDesenho'), ritmo.figuras.map(f => ({ keys: ['b/4'], duration: f.d, dots: f.dots })), { time: '4/4', largura: 300, feixes: true });
+}
+
+function iniciarRitmo(soOuvir) {
+  pararRitmo();
+  const a = obterAudio();
+  ritmo.bpm = Number($('rBpm').value);
+  const tb = 60 / ritmo.bpm, t0 = a.currentTime + 0.2, tm = t0 + 4 * tb;
+  for (let i = 0; i < 4; i++) somClique(i === 0 ? 'forte' : 'tempo', t0 + i * tb);
+  for (let i = 0; i < 4; i++) somClique('sub', tm + i * tb);
+  let b = 0; ritmo.esperados = [];
+  for (const f of ritmo.figuras) {
+    if (!f.p) { ritmo.esperados.push(tm + b * tb); if (soOuvir) somClique('bloco', tm + b * tb); }
+    b += f.b;
+  }
+  ritmo.toques = []; ritmo.ouvindo = !soOuvir; ritmo.fim = tm + 4 * tb + 0.35;
+  $('rResultado').innerHTML = '';
+  $('rFeedback').textContent = soOuvir ? 'Ouça o ritmo…' : 'Conte: 1, 2, 3, 4… e toque!';
+  $('rFeedback').className = 'feedback';
+  ritmo.timer = setTimeout(() => soOuvir ? ($('rFeedback').textContent = 'Agora é sua vez: aperte "Começar".') : avaliarRitmo(), (ritmo.fim - a.currentTime) * 1000);
+}
+function pararRitmo() { clearTimeout(ritmo.timer); ritmo.ouvindo = false; }
+
+function bater(e) {
+  if (e) e.preventDefault();
+  $('tapBtn').classList.add('batida'); setTimeout(() => $('tapBtn').classList.remove('batida'), 90);
+  if (!ritmo.ouvindo || !audio) return;
+  const lat = audio.outputLatency || audio.baseLatency || 0;
+  ritmo.toques.push(audio.currentTime - lat);
+}
+$('tapBtn').addEventListener('pointerdown', bater);
+document.addEventListener('keydown', e => { if (e.code === 'Space' && paginaAtual() === 'treinos' && quiz.tipo === 'ritmo' && !$('ritmo').hidden) bater(e); });
+
+function avaliarRitmo() {
+  ritmo.ouvindo = false;
+  const usados = new Set();
+  let ok = 0;
+  const partes = ritmo.esperados.map((t, i) => {
+    let melhor = -1, erro = Infinity;
+    ritmo.toques.forEach((x, j) => { if (!usados.has(j) && Math.abs(x - t) < Math.abs(erro)) { melhor = j; erro = x - t; } });
+    if (melhor < 0 || Math.abs(erro) > 0.2) return `<span class="erro">${i + 1}: faltou</span>`;
+    usados.add(melhor);
+    const ms = Math.round(erro * 1000);
+    if (Math.abs(erro) <= 0.15) { ok++; return `<span class="ok">${i + 1}: ${Math.abs(ms) <= 60 ? 'na mosca' : ms < 0 ? 'um pouco antes' : 'um pouco depois'}</span>`; }
+    return `<span class="erro">${i + 1}: ${ms < 0 ? 'adiantou' : 'atrasou'}</span>`;
+  });
+  const sobras = ritmo.toques.length - usados.size;
+  const perfeito = ok === ritmo.esperados.length && sobras === 0;
+  $('rResultado').innerHTML = partes.join('') + (sobras ? `<span class="erro">${sobras} toque(s) a mais</span>` : '');
+  quiz.total++;
+  registrarTreino('ritmo', perfeito);
+  if (perfeito) {
+    quiz.certas++; quiz.seq++;
+    $('rFeedback').textContent = '🎉 Ritmo perfeito!'; $('rFeedback').className = 'feedback ok';
+    ganharXP(3, 'ritmo');
+  } else {
+    quiz.seq = 0;
+    $('rFeedback').textContent = `${ok} de ${ritmo.esperados.length} notas no tempo. Tente de novo!`; $('rFeedback').className = 'feedback erro';
+    if (ok >= ritmo.esperados.length / 2) ganharXP(1);
+  }
+  atualizarPlacar();
+}
+$('rComecar').addEventListener('click', () => iniciarRitmo(false));
+$('rOuvir').addEventListener('click', () => iniciarRitmo(true));
+$('rProximo').addEventListener('click', () => { pararRitmo(); novoRitmo(); });
