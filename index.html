@@ -31,8 +31,10 @@
   .num { min-width: 38px; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
   .tag { margin-left: auto; font-size: .78rem; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
   .empty { color: var(--muted); font-size: .9rem; padding: 14px 4px; }
-  .stage { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 8px; }
-  .beatrow { display: flex; gap: 14px; align-items: center; }
+  .stage { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 8px; }
+  .maobox { position: relative; }
+  .maobox .bigbeat { position: absolute; top: 8px; left: 12px; }
+  .maobox .status { position: absolute; top: 12px; right: 12px; text-align: right; }
   .extras { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 4px; }
   .extras select { max-width: 260px; }
   /* celular: mão e partitura na mesma tela */
@@ -40,11 +42,16 @@
     header { padding: 10px 14px; } header p { display: none; } header h1 { font-size: 1.05rem; }
     .card { padding: 10px; }
     .title { font-size: 1rem; } .sub { font-size: .8rem; margin-bottom: 4px; }
-    .stage { grid-template-columns: minmax(0, 52%) minmax(0, 1fr); gap: 8px; margin-top: 4px; }
-    .bigbeat { font-size: 2.2rem; }
+    .stage { grid-template-columns: 1fr; gap: 4px; margin-top: 4px; }
+    canvas { aspect-ratio: auto; height: min(40vh, 300px); }
+    .stage { position: relative; }
+    .lado { position: absolute; left: 6px; bottom: 4px; }
+    .lado .chips { margin: 2px 0; }
+    .bigbeat { font-size: 2.4rem; }
     .status { font-size: .75rem; }
-    .steps { margin: 6px 0; gap: 3px; }
-    .steps li { font-size: .72rem; padding: 2px 5px; }
+    .steps { margin: 6px 0 0; gap: 3px; }
+    .steps .seta { font-size: 1.35rem; }
+    .steps small { font-size: .66rem; }
     .chips { margin: 4px 0; } .chips .sub { display: none; }
     .chips button { padding: 2px 8px; font-size: .78rem; }
     .score { margin-top: 8px; }
@@ -53,7 +60,7 @@
     .controls input[type=range] { width: 120px; }
     .controls label { font-size: .8rem; }
   }
-  canvas { width: 100%; max-width: 340px; aspect-ratio: 1; display: block; margin: 0 auto; background: #fbfaf7; border-radius: 12px; border: 1px solid var(--line); }
+  canvas { width: 100%; aspect-ratio: 1; display: block; margin: 0 auto; background: #fbfaf7; border-radius: 12px; border: 1px solid var(--line); }
   .bigbeat { font-size: 3rem; font-weight: 800; color: var(--accent); line-height: 1; font-variant-numeric: tabular-nums; }
   .status { font-size: .85rem; color: var(--hot); font-weight: 600; min-height: 1.2em; }
   .title { font-size: 1.15rem; font-weight: 700; margin-bottom: 2px; }
@@ -62,9 +69,12 @@
   .chips button { padding: 4px 12px; font-size: .9rem; background: #fff; color: var(--accent); }
   .chips button.on { background: var(--accent); color: #fff; }
   .chips button:disabled { cursor: default; }
-  .steps { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-wrap: wrap; gap: 4px; }
-  .steps li { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); font-size: .9rem; }
-  .steps li.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .steps { list-style: none; padding: 0; margin: 10px 0 0; display: flex; gap: 6px; }
+  .steps li { flex: 1; min-width: 0; text-align: center; padding: 4px 2px; border-radius: 10px; border: 1px solid var(--line); background: #fff; line-height: 1.1; }
+  .steps .seta { display: block; font-size: 1.7rem; font-weight: 700; color: var(--accent); }
+  .steps small { display: block; font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .steps li.on { background: var(--accent); border-color: var(--accent); }
+  .steps li.on .seta, .steps li.on small { color: #fff; }
   .hint { font-size: .82rem; color: var(--muted); margin-top: 8px; line-height: 1.45; }
   .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
   .controls input[type=range] { width: 170px; }
@@ -110,17 +120,18 @@
     <div class="title" id="hinoTitulo">Treino livre</div>
     <div class="sub" id="hinoSub">Escolha um hino da lista ou um compasso abaixo.</div>
     <div class="stage">
-      <canvas id="tela" width="520" height="520"></canvas>
-      <div>
-        <div class="beatrow">
-          <div class="bigbeat" id="bigbeat">–</div>
-          <div class="status" id="status"></div>
-        </div>
-        <ul class="steps" id="passos"></ul>
+      <div class="maobox">
+        <canvas id="tela"></canvas>
+        <div class="bigbeat" id="bigbeat">–</div>
+        <div class="status" id="status"></div>
+      </div>
+      <div class="lado">
         <div class="chips" id="chipsCompasso"></div>
         <div class="chips" id="chipsMarcacao"></div>
       </div>
     </div>
+
+    <ul class="steps" id="passos"></ul>
 
     <div class="score" id="score" title="Clique num compasso para começar dali">
       <div class="score-inner" id="scoreInner"></div>
@@ -337,7 +348,10 @@ $('chipsMarcacao').addEventListener('click', e => {
 function atualizarPainel() {
   const c = config(estado.compasso, estado.marcacao);
   const p = PADROES[c.pad];
-  $('passos').innerHTML = p.dir.map((d, i) => `<li data-i="${i}"><b>${i + 1}</b> ${d}</li>`).join('');
+  $('passos').innerHTML = p.dir.map((d, i) => {
+    const [seta, ...nome] = d.split(' ');
+    return `<li data-i="${i}"><span class="seta">${seta}</span><small>${i + 1} ${nome.join(' ')}</small></li>`;
+  }).join('');
   let txt;
   if (c.sub > 1) {
     txt = `${estado.compasso} é composto: cada movimento da mão vale uma ${c.unidade} (3 subdivisões), por isso a marcação fica em ${c.pad} tempos. O metrônomo toca as subdivisões mais baixo.`;
@@ -595,9 +609,13 @@ function quadro(agora) {
   }
 
   // desenho da mão
-  const s = tela.width / 300;
-  ctx.setTransform(s, 0, 0, s, 0, 0);
-  ctx.clearRect(0, 0, 300, 300);
+  const dpr = window.devicePixelRatio || 1, cw = Math.round(tela.clientWidth * dpr), ch = Math.round(tela.clientHeight * dpr);
+  if (cw && (tela.width !== cw || tela.height !== ch)) { tela.width = cw; tela.height = ch; }
+  // área útil do desenho: x 35–285, y 25–270 (no quadro de 300)
+  const s = Math.min(tela.width / 250, tela.height / 245);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, tela.width, tela.height);
+  ctx.setTransform(s, 0, 0, s, (tela.width - 250 * s) / 2 - 35 * s, (tela.height - 245 * s) / 2 - 25 * s);
   ctx.lineWidth = 3; ctx.strokeStyle = '#d5dce6'; ctx.lineCap = 'round';
   ctx.beginPath();
   for (let i = 0; i < n; i++) {
