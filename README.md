@@ -31,9 +31,8 @@ Não precisa instalar nada: basta abrir o `index.html` no navegador.
 A partitura precisa de internet: ela é carregada na hora, direto do repositório do autor.
 
 ## Créditos
-Os compassos e andamentos do Hinário 5 foram extraídos do projeto
-[ccb-hinario-5-do](https://github.com/eneiasramos/ccb-hinario-5-do), de Enéias Ramos de Melo.
-As partituras não ficam guardadas aqui: são buscadas dos repositórios dele no momento do uso.
-O desenho das partituras é feito com a biblioteca [VexFlow](https://www.vexflow.com/).
+- **Partituras, compassos e andamentos do Hinário 5:** projeto [ccb-hinario-5](https://github.com/eneiasramos/ccb-hinario-5-do), de Enéias Ramos de Melo. As partituras não ficam guardadas neste repositório: o app as busca nos repositórios dele no momento do uso.
+- **Hinos:** Hinário nº 5 da Congregação Cristã no Brasil.
+- **Desenho das partituras:** biblioteca [VexFlow](https://www.vexflow.com/).
 
 Este projeto não tem vínculo com a CCB. Em caso de dúvida, siga a orientação do seu instrutor.
